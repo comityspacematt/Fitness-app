@@ -135,6 +135,41 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 .sci[open] summary:before{content:"－ "}
 .sci p{font-size:14px;color:var(--muted)}
 .sci a{color:var(--rest);font-size:12px;display:block;margin-top:4px}
+
+/* QUIT */
+#sos{position:fixed;inset:0;background:var(--bg);z-index:55;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));overflow:auto}
+#sos.on{display:flex}
+.q-hero{background:linear-gradient(135deg,#1d6b52,#134a3a);border-radius:var(--r);padding:18px;color:#fff}
+.q-free{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin:4px 0}
+.q-lvl{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:14px}
+.q-bar{height:8px;border-radius:8px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:6px}
+.q-bar div{height:100%;background:#7cf0c4}
+.q-pouches{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.q-pouch{width:26px;height:26px;border-radius:50%;border:2px solid var(--line)}
+.q-pouch.used{background:var(--accent);border-color:var(--accent)}
+.q-pouch.over{background:#ff5d5d;border-color:#ff5d5d}
+.q-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.q-stat{background:var(--card2);border-radius:12px;padding:12px}
+.q-stat b{display:block;font-size:22px}
+.q-stat span{font-size:12px;color:var(--muted)}
+.badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.badge{background:var(--card2);border-radius:12px;padding:10px 6px;text-align:center;font-size:12px;color:var(--muted)}
+.badge .ico{width:26px;height:26px;display:block;margin:0 auto 4px}
+.badge.got{color:var(--text);background:rgba(255,179,71,.12);border:1px solid rgba(255,179,71,.4)}
+.badge.got .ico{color:var(--accent2)}
+.tl{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.tl:first-child{border-top:0}
+.tl .mk{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;border:2px solid var(--line);margin-top:2px}
+.tl.done .mk{background:var(--good);border-color:var(--good);color:#06291b}
+.tl .mk .ico{width:14px;height:14px;stroke-width:3}
+.tl b{font-size:14px}.tl p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.taper{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.taper div{flex:none;min-width:62px;background:var(--card2);border-radius:10px;padding:8px;text-align:center;font-size:12px;color:var(--muted)}
+.taper div b{display:block;font-size:20px;color:var(--text)}
+.taper div.now{outline:2px solid var(--accent)}
+.field{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line);gap:12px}
+.field:first-child{border-top:0}
+.field input,.field select{width:110px;font:inherit;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px}
 #done{position:fixed;inset:0;background:var(--bg);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
 #done.on{display:flex}
 #done .big{color:var(--warn)}
@@ -171,6 +206,11 @@ h2 .ico{margin-right:6px;color:var(--accent)}
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
     <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></symbol>
     <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.5 9.5 8 11 4.5-1.5 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.6-.6-3-1.5M12 6v2M12 16v2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
   </defs>
 </svg>
 <main>
@@ -261,6 +301,12 @@ h2 .ico{margin-right:6px;color:var(--accent)}
 </section>
 
 <!-- GEAR / SETTINGS -->
+<!-- QUIT -->
+<section id="v-quit" class="view">
+  <h1>Quit Zyn</h1>
+  <div id="quit-box"></div>
+</section>
+
 <section id="v-gear" class="view">
   <h1>Gear & Settings</h1>
   <div class="card">
@@ -295,6 +341,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
 <nav>
   <button data-v="today" class="on"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-dumbbell"/></svg></span>Workout</button>
   <button data-v="plan"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg></span>Plan</button>
+  <button data-v="quit"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span>Quit</button>
   <button data-v="remind"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-alarm"/></svg></span>Remind</button>
   <button data-v="log"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg></span>Progress</button>
   <button data-v="gear"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg></span>Gear</button>
@@ -331,6 +378,27 @@ h2 .ico{margin-right:6px;color:var(--accent)}
     <button id="p-skip" aria-label="Skip"><svg class="ico" aria-hidden="true"><use href="#i-skip"/></svg></button>
   </div>
   <button class="ghost block" id="p-quit" style="margin-top:10px">End workout</button>
+</div>
+
+<div id="sos" role="dialog" aria-modal="true" aria-labelledby="sos-title">
+  <div class="muted small" style="text-transform:uppercase;letter-spacing:.1em">Craving SOS</div>
+  <h1 id="sos-title" style="margin:6px 0 2px">Ride the wave</h1>
+  <p class="muted" style="margin:0 0 10px">Cravings come in waves and they pass. Beat this one and earn <b style="color:var(--accent2)">+10 XP</b>.</p>
+  <div class="ring" style="width:200px;height:200px">
+    <svg width="200" height="200"><circle cx="100" cy="100" r="88" stroke="#20242d" stroke-width="12" fill="none"/>
+      <circle id="sos-arc" cx="100" cy="100" r="88" stroke="#3ecf8e" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="552.9" stroke-dashoffset="0"/></svg>
+    <div class="t" id="sos-time" style="font-size:52px">5:00</div>
+  </div>
+  <div class="card" style="width:100%;max-width:420px;text-align:center;margin:16px 0 10px">
+    <div class="muted small">Your challenge</div>
+    <div id="sos-task" style="font-size:20px;font-weight:700;margin:4px 0"></div>
+    <button class="icon-btn" id="sos-new" style="margin-top:6px">Different challenge</button>
+  </div>
+  <div class="muted small" id="sos-breath" style="min-height:20px"></div>
+  <div style="width:100%;max-width:420px;display:grid;gap:8px;margin-top:12px">
+    <button class="primary block" id="sos-win"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg> I beat it</button>
+    <button class="block ghost" id="sos-lose">I had one: log it and move on</button>
+  </div>
 </div>
 
 <div id="done">
@@ -1066,7 +1134,230 @@ document.addEventListener('click', e=>{
   renderPlan(); window.scrollTo(0,0);
 });
 
-function renderAll(){ renderToday(); renderPlan(); renderRemind(); renderLog(); renderGear(); }
+/* ================= QUIT ZYN ================= */
+const POUCHES_PER_CAN = 15;
+const QLEVELS = [[0,'Rookie'],[200,'Resister'],[500,'Grinder'],[1000,'Iron Will'],[1800,'Unshakable'],[3000,'Free Agent'],[5000,'Untouchable'],[8000,'Legend']];
+const HOUR = 36e5, DAY = 864e5;
+// What happens after the last pouch. Timing varies person to person.
+const QTIMELINE = [
+  {h:2,   t:'2 hours',  b:'About half the nicotine from your last pouch is gone (nicotine\'s half-life is roughly 2 hours).'},
+  {h:24,  t:'1 day',    b:'First full day. Cravings, irritability and trouble focusing are normal. That\'s your brain adjusting.'},
+  {h:72,  t:'3 days',   b:'Nicotine is essentially out of your system. Withdrawal usually peaks around days 1–3. Get past this and the hardest part is behind you.'},
+  {h:168, t:'1 week',   b:'Physical withdrawal is easing for most people. Cravings come less often.'},
+  {h:336, t:'2 weeks',  b:'Sleep, mood and focus are usually settling back down.'},
+  {h:672, t:'4 weeks',  b:'For most people, withdrawal symptoms have faded. Cravings still show up sometimes, but they\'re weaker and shorter.'},
+  {h:2160,t:'90 days',  b:'New habits are wired in. A random craving can still pop up. It passes, and you know how to beat it.'},
+];
+const SOS_TASKS = () => [
+  '20 goblet squats with the 35', '15 push-ups (knees are fine)', 'Wall sit until the timer hits 4:00',
+  '30 band pull-aparts', 'Drink a full glass of ice water, slowly', '1 minute of mountain climbers',
+  'Walk outside for 5 minutes', 'Box breathing: in 4, hold 4, out 4, hold 4',
+  ...(S.rope ? ['60 seconds of jump rope','2 × 30s jump rope sprints'] : []),
+  ...(S.bag ? ['1 round on the bag: 60s of 1-2s','30s all-out speed punches on the bag'] : []),
+];
+
+const qDays = (a, b) => Math.round((new Date(b+'T12:00') - new Date(a+'T12:00')) / DAY);
+function qAllowance(k){
+  const q = S.quit, i = qDays(q.start, k);
+  if(q.mode==='cold' || i < 0) return 0;
+  const W = q.weeks, wk = Math.floor(i/7);
+  return Math.max(0, Math.round(q.baseline * (W-1-wk) / W));
+}
+function qDateKeys(){ // start .. today
+  const out = [], d = new Date(S.quit.start+'T12:00'), end = dkey();
+  while(dkey(d) <= end){ out.push(dkey(d)); d.setDate(d.getDate()+1); }
+  return out;
+}
+function qStats(){
+  const q = S.quit, keys = qDateKeys(), today = dkey();
+  const perPouch = q.canCost / POUCHES_PER_CAN;
+  let skipped = 0, xp = 0, winDays = 0, cleanDays = 0;
+  keys.forEach(k=>{
+    const c = q.log[k]||0, a = qAllowance(k);
+    skipped += Math.max(0, q.baseline - c);
+    if(k !== today){ if(c===0){ xp += 100; cleanDays++; } else if(c<=a){ xp += 50; } if(c<=a) winDays++; }
+  });
+  let streak = 0; // consecutive days at/under allowance, counting today if still on track
+  for(let i=keys.length-1;i>=0;i--){ const k=keys[i]; if((q.log[k]||0) <= qAllowance(k)) streak++; else if(k===today) continue; else break; }
+  const beaten = q.cravings.filter(c=>c.won).length;
+  const workouts = S.log.filter(l=>l.date >= q.start).length;
+  xp += beaten*10 + workouts*25;
+  const sinceH = (Date.now() - q.lastTs) / HOUR;
+  const st = {skipped, saved: skipped*perPouch, mg: skipped*q.mg, streak, beaten, workouts, sinceH, cleanDays, winDays};
+  const badges = qBadges(st);
+  st.badges = badges; st.xp = xp + badges.filter(b=>b.got).length*50;
+  let li = 0; QLEVELS.forEach(([min],i)=>{ if(st.xp>=min) li=i; });
+  st.level = li+1; st.levelName = QLEVELS[li][1];
+  st.next = QLEVELS[li+1] ? QLEVELS[li+1][0] : null; st.cur = QLEVELS[li][0];
+  return st;
+}
+function qBadges(st){
+  const q = S.quit;
+  return [
+    {n:'First Win', d:'Beat your first craving', i:'shield', got: st.beaten>=1},
+    {n:'24 Hours', d:'One full day pouch-free', i:'timer', got: st.sinceH>=24},
+    {n:'72 Hours', d:'Nicotine-free: through the peak', i:'bolt', got: st.sinceH>=72},
+    {n:'One Week', d:'7 days pouch-free', i:'flame', got: st.sinceH>=168},
+    {n:'Two Weeks', d:'14 days pouch-free', i:'flame', got: st.sinceH>=336},
+    {n:'30 Days', d:'A full month free', i:'trophy', got: st.sinceH>=720},
+    {n:'90 Days', d:'Habit rewired', i:'trophy', got: st.sinceH>=2160},
+    {n:'Crusher', d:'Beat 10 cravings', i:'shield', got: st.beaten>=10},
+    {n:'Destroyer', d:'Beat 50 cravings', i:'shield', got: st.beaten>=50},
+    {n:'Held the Line', d:'7-day on-track streak', i:'check', got: st.streak>=7},
+    {n:'Sweat It Out', d:'Work out during your quit', i:'dumbbell', got: st.workouts>=1},
+    {n:'Iron Habit', d:'10 workouts during your quit', i:'dumbbell', got: st.workouts>=10},
+    {n:'$25 Saved', d:'Money stays in your pocket', i:'coin', got: st.saved>=25},
+    {n:'$100 Saved', d:'That\'s new gear money', i:'coin', got: st.saved>=100},
+    {n:'$500 Saved', d:'Treat yourself', i:'coin', got: st.saved>=500},
+  ];
+}
+function qFreeText(h){
+  const ms = h*HOUR, d = Math.floor(ms/DAY), hh = Math.floor(ms%DAY/HOUR), mm = Math.floor(ms%HOUR/6e4), ss = Math.floor(ms%6e4/1e3);
+  return d ? `${d}d ${hh}h ${String(mm).padStart(2,'0')}m` : `${hh}h ${String(mm).padStart(2,'0')}m ${String(ss).padStart(2,'0')}s`;
+}
+const money = n => '$' + (n>=100 ? Math.round(n) : n.toFixed(2));
+
+let QS = {mode:'taper', weeks:4}; // setup form state
+function renderQuit(){
+  const box = $('#quit-box');
+  if(!S.quit){
+    box.innerHTML = `<div class="card">
+      <h2>${ICO('shield')}Kick the pouches</h2>
+      <p class="muted">Set up your quit. You'll earn XP for every day you stay on track, every craving you beat, and every workout you finish. Watch the money and the streaks add up.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Where you're at</h3>
+      <div class="field"><label for="qs-base">Pouches per day</label><input id="qs-base" type="number" inputmode="numeric" min="1" max="60" value="${QS.baseline||8}"></div>
+      <div class="field"><label for="qs-mg">Strength</label><select id="qs-mg"><option value="3">3 mg</option><option value="6" ${QS.mg==6?'selected':''}>6 mg</option><option value="9" ${QS.mg==9?'selected':''}>9+ mg</option></select></div>
+      <div class="field"><label for="qs-cost">Price per can ($)</label><input id="qs-cost" type="number" inputmode="decimal" min="1" step="0.25" value="${QS.canCost||6}"></div>
+      <h3>Your plan</h3>
+      <div class="chips">
+        <button class="chip ${QS.mode==='taper'?'on':''}" data-qmode="taper">Taper down</button>
+        <button class="chip ${QS.mode==='cold'?'on':''}" data-qmode="cold">Cold turkey</button>
+      </div>
+      ${QS.mode==='taper' ? `<div class="chips" style="margin-top:10px">${[2,4,6].map(w=>`<button class="chip ${QS.weeks===w?'on':''}" data-qweeks="${w}">${w} weeks</button>`).join('')}</div>
+        <p class="muted small">Your daily limit drops every week until you hit zero. If you use 6 mg, switch to 3 mg in week 2 to make the drop easier.</p>`
+      : `<p class="muted small" style="margin-top:10px">Zero starting now. The first 3 days are the hardest. Lean on the Craving SOS button.</p>`}
+      <button class="primary block" id="qs-start" style="margin-top:12px">${ICO('shield')} Start my quit</button>
+    </div>
+    <div class="note">Thinking about nicotine gum, patches or lozenges? Your doctor or pharmacist can help. Free US coaching: <b>1-800-QUIT-NOW</b>.</div>`;
+    return;
+  }
+  const q = S.quit, st = qStats(), today = dkey(), used = q.log[today]||0, allow = qAllowance(today);
+  const pct = st.next ? Math.min(100, 100*(st.xp-st.cur)/(st.next-st.cur)) : 100;
+  const dots = Array.from({length: Math.max(allow, used)}, (_,i)=>`<span class="q-pouch ${i<used ? (i>=allow?'over':'used') : ''}"></span>`).join('');
+  const dayN = qDays(q.start, today) + 1;
+  let taper = '';
+  if(q.mode==='taper'){
+    const wkNow = Math.floor((dayN-1)/7);
+    taper = `<div class="card"><h3 style="margin-top:0">Taper roadmap</h3><div class="taper">${Array.from({length:q.weeks},(_,w)=>{
+      const a = Math.max(0, Math.round(q.baseline*(q.weeks-1-w)/q.weeks));
+      return `<div class="${w===wkNow?'now':''}"><b>${a}</b>/day<br>Wk ${w+1}</div>`; }).join('')}</div>
+      <p class="muted small" style="margin-bottom:0">${wkNow >= q.weeks-1 ? 'You\'re at zero. This is the real quit. Every pouch-free hour counts.' : `Week ${wkNow+1} of ${q.weeks}. Fewer pouches every week.`}</p></div>`;
+  }
+  box.innerHTML = `
+    <div class="q-hero">
+      <div class="small" style="opacity:.85">Pouch-free for</div>
+      <div class="q-free" id="q-free">${qFreeText(st.sinceH)}</div>
+      <div class="small" style="opacity:.85">Day ${dayN} of your quit · ${q.mode==='cold'?'Cold turkey':`${q.weeks}-week taper`}</div>
+      <div class="q-lvl"><b>Level ${st.level} · ${st.levelName}</b><span>${st.xp} XP${st.next?` / ${st.next}`:''}</span></div>
+      <div class="q-bar"><div style="width:${pct}%"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="row between"><h2>Today</h2><span class="muted small">${used} used · limit ${allow}</span></div>
+      ${dots ? `<div class="q-pouches" aria-label="${used} of ${allow} pouches used">${dots}</div>` : `<p class="muted small">Limit today: <b style="color:var(--text)">zero</b>. Keep it that way for +100 XP tonight.</p>`}
+      ${used>allow ? `<p class="small" style="color:#ff8080">Over today's limit. It happens. Tomorrow is a fresh day. Your XP and badges stay.</p>` : ''}
+      <button class="primary block" id="q-sos" style="margin-top:8px">${ICO('bolt')} Craving SOS</button>
+      <div class="row" style="margin-top:8px">
+        <button class="block ghost" id="q-had" style="flex:1">I had a pouch</button>
+        ${used ? `<button class="icon-btn" id="q-undo" aria-label="Undo last pouch">${ICO('undo')}</button>` : ''}
+      </div>
+    </div>
+
+    <div class="q-grid">
+      <div class="q-stat"><b>${money(st.saved)}</b><span>saved</span></div>
+      <div class="q-stat"><b>${st.skipped}</b><span>pouches skipped</span></div>
+      <div class="q-stat"><b>${st.streak}</b><span>day on-track streak</span></div>
+      <div class="q-stat"><b>${st.beaten}</b><span>cravings beaten</span></div>
+    </div>
+    <p class="muted small">${Math.round(st.mg)} mg of nicotine you didn't take. Workouts during your quit: ${st.workouts} (+25 XP each).</p>
+
+    ${taper}
+
+    <div class="card"><div class="row between"><h2>Badges</h2><span class="muted small">${st.badges.filter(b=>b.got).length}/${st.badges.length}</span></div>
+      <div class="badges" style="margin-top:10px">${st.badges.map(b=>`<div class="badge ${b.got?'got':''}" title="${esc(b.d)}">${ICO(b.got?b.i:'lock')}<b style="display:block">${b.n}</b>${esc(b.d)}</div>`).join('')}</div>
+    </div>
+
+    <div class="card"><h2>What's happening in your body</h2><p class="muted small">Timed from your last pouch. Everyone's different; these are typical patterns.</p>
+      ${QTIMELINE.map(m=>`<div class="tl ${st.sinceH>=m.h?'done':''}"><div class="mk">${st.sinceH>=m.h?ICO('check'):''}</div><div><b>${m.t}</b><p>${m.b}</p></div></div>`).join('')}
+    </div>
+
+    <div class="card"><h2>How to earn XP</h2>
+      <ul class="why" style="padding-left:18px;margin:8px 0 0">
+        <li><b>+100</b> for a pouch-free day, <b>+50</b> for a day at or under your limit</li>
+        <li><b>+10</b> for every craving you beat with SOS</li>
+        <li><b>+25</b> for every workout. Exercise is one of the best distractions from a craving.</li>
+        <li><b>+50</b> for every badge</li>
+      </ul>
+    </div>
+    <div class="note">Nicotine gum, patches or lozenges can improve your odds of quitting for good. Ask a doctor or pharmacist. Free US coaching: <b>1-800-QUIT-NOW</b>.</div>
+    <button class="block ghost" id="q-reset" style="margin-top:12px;color:#ff8080">Restart quit setup</button>`;
+}
+
+/* ---- Craving SOS ---- */
+let SOS = null;
+function sosTask(){ $('#sos-task').textContent = rand(SOS_TASKS()); }
+function openSOS(){
+  try{ audio = audio || new (window.AudioContext||window.webkitAudioContext)(); audio.resume(); }catch(e){}
+  SOS = {end: Date.now() + 5*60e3, t: null};
+  sosTask(); $('#sos').classList.add('on');
+  const breath = ['Breathe in… 4','Hold… 4','Breathe out… 4','Hold… 4'];
+  SOS.t = setInterval(()=>{
+    const left = Math.max(0, SOS.end - Date.now());
+    $('#sos-time').textContent = fmt(left/1000);
+    $('#sos-arc').setAttribute('stroke-dashoffset', 552.9 * (1 - left/3e5));
+    $('#sos-breath').textContent = breath[Math.floor(Date.now()/4000) % 4];
+    if(left===0 && !SOS.rang){ SOS.rang = true; beep(1320,500,.3); vibrate([200,100,200]); $('#sos-breath').textContent = 'Time\'s up. The wave passed. Tap "I beat it".'; }
+  }, 250);
+}
+function closeSOS(won){
+  clearInterval(SOS.t); $('#sos').classList.remove('on');
+  S.quit.cravings.push({ts: Date.now(), won});
+  if(!won) logPouch();
+  SOS = null; save(); renderQuit();
+  if(won){ beep(1320,300,.3); vibrate([100,50,100]); }
+}
+function logPouch(){
+  const k = dkey(); S.quit.log[k] = (S.quit.log[k]||0) + 1;
+  S.quit.prevTs.push(S.quit.lastTs); S.quit.lastTs = Date.now();
+}
+document.addEventListener('click', e=>{
+  const t = e.target.closest('[data-qmode],[data-qweeks],#qs-start,#q-sos,#q-had,#q-undo,#q-reset,#sos-new,#sos-win,#sos-lose');
+  if(!t) return;
+  const grab = ()=>{ QS.baseline = Math.max(1, parseInt($('#qs-base').value,10)||8); QS.mg = Number($('#qs-mg').value); QS.canCost = Math.max(0.5, parseFloat($('#qs-cost').value)||6); };
+  if(t.dataset.qmode){ grab(); QS.mode = t.dataset.qmode; }
+  else if(t.dataset.qweeks){ grab(); QS.weeks = Number(t.dataset.qweeks); }
+  else if(t.id==='qs-start'){
+    grab();
+    S.quit = {start:dkey(), mode:QS.mode, weeks:QS.weeks, baseline:QS.baseline, mg:QS.mg, canCost:QS.canCost,
+              log:{}, cravings:[], lastTs:Date.now(), prevTs:[]};
+    save();
+  }
+  else if(t.id==='q-sos'){ openSOS(); return; }
+  else if(t.id==='q-had'){ logPouch(); save(); }
+  else if(t.id==='q-undo'){ const k=dkey(); if(S.quit.log[k]){ S.quit.log[k]--; S.quit.lastTs = S.quit.prevTs.pop() ?? S.quit.lastTs; save(); } }
+  else if(t.id==='q-reset'){ if(!confirm('Restart your quit setup? This clears your quit stats, streaks and badges.')) return; S.quit = null; save(); }
+  else if(t.id==='sos-new'){ sosTask(); return; }
+  else if(t.id==='sos-win'){ closeSOS(true); return; }
+  else if(t.id==='sos-lose'){ closeSOS(false); return; }
+  renderQuit();
+});
+setInterval(()=>{ // live pouch-free clock
+  if(S.quit && $('#v-quit').classList.contains('on') && $('#q-free')) $('#q-free').textContent = qFreeText((Date.now()-S.quit.lastTs)/HOUR);
+}, 1000);
+
+function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); }
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
