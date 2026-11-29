@@ -170,6 +170,18 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 .field{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line);gap:12px}
 .field:first-child{border-top:0}
 .field input,.field select{width:110px;font:inherit;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px}
+#game{position:fixed;inset:0;background:#07090c;z-index:58;display:none;flex-direction:column;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none;touch-action:none}
+#game.on{display:flex}
+.g-px{font-family:"Courier New",ui-monospace,monospace;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.g-top{width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.g-stage{position:relative;width:100%;max-width:420px}
+#g-cv{width:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid #20242d;border-radius:6px;background:#0b1410}
+.g-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;color:#fff;font-family:"Courier New",ui-monospace,monospace;font-weight:700;text-transform:uppercase;letter-spacing:.08em;background:rgba(7,9,12,.72);pointer-events:none}
+.g-msg:empty{display:none}
+.g-msg big{font-size:26px;color:var(--accent2)}
+.g-pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,56px);gap:6px;justify-content:center}
+.g-pad button{font-size:20px;padding:0;background:#1a1e26;border:2px solid #2b303b}
+.g-pad button:active{background:var(--accent)}
 #done{position:fixed;inset:0;background:var(--bg);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
 #done.on{display:flex}
 #done .big{color:var(--warn)}
@@ -396,9 +408,32 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   </div>
   <div class="muted small" id="sos-breath" style="min-height:20px"></div>
   <div style="width:100%;max-width:420px;display:grid;gap:8px;margin-top:12px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="block" data-game="snake">Play Snake</button>
+      <button class="block" data-game="puff">Play Puff Run</button>
+    </div>
     <button class="primary block" id="sos-win"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg> I beat it</button>
     <button class="block ghost" id="sos-lose">I had one: log it and move on</button>
   </div>
+</div>
+
+<div id="game" role="dialog" aria-modal="true" aria-labelledby="g-title">
+  <div class="g-top">
+    <button class="icon-btn" id="g-close" aria-label="Back to craving timer"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button>
+    <div style="text-align:center"><div id="g-title" class="g-px">SNAKE</div><div class="g-px small" id="g-timer" style="color:var(--good)"></div></div>
+    <div class="g-px" style="text-align:right;min-width:60px">SCORE<br><span id="g-score">0</span></div>
+  </div>
+  <div class="g-stage" id="g-stage">
+    <canvas id="g-cv" width="160" height="160" aria-label="Game screen"></canvas>
+    <div class="g-msg" id="g-msg"></div>
+  </div>
+  <div class="g-px small muted" id="g-best" style="text-align:center;margin:8px 0"></div>
+  <div class="g-pad" id="g-pad">
+    <span></span><button data-dir="up" aria-label="Up">▲</button><span></span>
+    <button data-dir="left" aria-label="Left">◀</button><span></span><button data-dir="right" aria-label="Right">▶</button>
+    <span></span><button data-dir="down" aria-label="Down">▼</button><span></span>
+  </div>
+  <div class="g-px small muted" id="g-hint" style="text-align:center;margin-top:10px"></div>
 </div>
 
 <div id="done">
@@ -1356,6 +1391,149 @@ document.addEventListener('click', e=>{
 setInterval(()=>{ // live pouch-free clock
   if(S.quit && $('#v-quit').classList.contains('on') && $('#q-free')) $('#q-free').textContent = qFreeText((Date.now()-S.quit.lastTs)/HOUR);
 }, 1000);
+
+/* ================= CRAVING ARCADE =================
+   Two tiny 8-bit games to ride out a craving. Physics run on a fixed 60 Hz step. */
+const PAL = {bg:'#0b1410', grid:'#10201a', snake:'#3ecf8e', head:'#9cf5cd', food:'#ffb347', can:'#5d6b82', canHi:'#8d9bb3', canLid:'#c8d1e0', puff:'#eef6ff', eye:'#0b1410', star:'#24413a', ground:'#1d3a2f'};
+const PUFF = ['..XXXX....','.XXXXXX.X.','XXXXXXXXXX','XXOXXOXXXX','XXXXXXXXXX','XXXX..XXX.','.XXXXXXX..','..X..X....'];
+let G = null;
+const gcv = () => $('#g-cv'), gctx = () => $('#g-cv').getContext('2d');
+function gBest(k){ return ((S.games||{})[k])||0; }
+function gSaveBest(k, v){ S.games = S.games || {}; if(v > (S.games[k]||0)){ S.games[k] = v; save(); return true; } return false; }
+function gMsg(html){ $('#g-msg').innerHTML = html; }
+function gScore(n){ G.score = n; $('#g-score').textContent = n; }
+
+function openGame(kind){
+  $('#game').classList.add('on');
+  const cv = gcv();
+  if(kind==='snake'){ cv.width = 160; cv.height = 160; } else { cv.width = 144; cv.height = 200; }
+  $('#g-title').textContent = kind==='snake' ? 'SNAKE' : 'PUFF RUN';
+  $('#g-pad').style.display = kind==='snake' ? '' : 'none';
+  $('#g-hint').textContent = kind==='snake' ? 'Swipe or use the arrows' : 'Tap to float · dodge the cans';
+  G = {kind, raf:0, last:0, acc:0, state:'ready', score:0};
+  gReset(); gScore(0);
+  $('#g-best').textContent = `Best: ${gBest(kind)}`;
+  gMsg(`<big>${kind==='snake'?'Snake':'Puff Run'}</big><span>Tap to start</span>`);
+  G.raf = requestAnimationFrame(gLoop);
+}
+function closeGame(){ if(G) cancelAnimationFrame(G.raf); G = null; $('#game').classList.remove('on'); }
+function gReset(){
+  if(G.kind==='snake'){
+    Object.assign(G, {cells:20, body:[{x:9,y:10},{x:8,y:10},{x:7,y:10}], dir:{x:1,y:0}, queue:[], tick:0, speed:9, grow:0});
+    G.food = gFood();
+  } else {
+    Object.assign(G, {y:90, vy:0, cans:[], t:0, ground:0, stars:Array.from({length:18},()=>({x:Math.random()*144, y:Math.random()*170}))});
+  }
+}
+function gFood(){
+  let f; do{ f = {x:Math.floor(Math.random()*G.cells), y:Math.floor(Math.random()*G.cells)}; }
+  while(G.body.some(b=>b.x===f.x && b.y===f.y)); return f;
+}
+function gStart(){ if(G.state==='ready' || G.state==='over'){ if(G.state==='over'){ gReset(); gScore(0); } G.state = 'play'; gMsg(''); } }
+function gOver(){
+  G.state = 'over'; beep(180, 400, .25); vibrate([120]);
+  const best = gSaveBest(G.kind, G.score);
+  $('#g-best').textContent = `Best: ${gBest(G.kind)}`;
+  gMsg(`<big>Game over</big><span>Score ${G.score}${best && G.score ? ' · New best!' : ''}</span><span style="font-size:12px;opacity:.8">Tap to play again</span>`);
+}
+function gLoop(ts){
+  if(!G) return;
+  if(!G.last) G.last = ts;
+  G.acc += Math.min(100, ts - G.last); G.last = ts;
+  while(G.acc >= 1000/60){ if(G.state==='play') (G.kind==='snake' ? snakeStep : puffStep)(); G.acc -= 1000/60; }
+  (G.kind==='snake' ? snakeDraw : puffDraw)();
+  // craving timer in the HUD
+  if(SOS){ const left = Math.max(0, SOS.end - Date.now()); $('#g-timer').textContent = left ? `Craving ${fmt(left/1000)}` : 'Craving passed ✓'; }
+  G.raf = requestAnimationFrame(gLoop);
+}
+
+/* ---- Snake ---- */
+function snakeTurn(d){
+  const D = {up:{x:0,y:-1}, down:{x:0,y:1}, left:{x:-1,y:0}, right:{x:1,y:0}}[d]; if(!D) return;
+  const prev = G.queue.length ? G.queue[G.queue.length-1] : G.dir;
+  if(D.x === -prev.x && D.y === -prev.y) return; // no reversing into yourself
+  if(G.queue.length < 3) G.queue.push(D);
+}
+function snakeStep(){
+  if(++G.tick < G.speed) return; G.tick = 0;
+  if(G.queue.length) G.dir = G.queue.shift();
+  const h = {x:G.body[0].x + G.dir.x, y:G.body[0].y + G.dir.y};
+  if(h.x<0 || h.y<0 || h.x>=G.cells || h.y>=G.cells || G.body.some(b=>b.x===h.x && b.y===h.y)) return gOver();
+  G.body.unshift(h);
+  if(h.x===G.food.x && h.y===G.food.y){
+    gScore(G.score+1); G.grow += 1; G.food = gFood(); beep(880, 70, .2);
+    if(G.score % 4 === 0 && G.speed > 4) G.speed--; // speeds up as you grow
+  }
+  if(G.grow > 0) G.grow--; else G.body.pop();
+}
+function snakeDraw(){
+  const c = gctx(), n = G.cells, z = 8;
+  c.fillStyle = PAL.bg; c.fillRect(0,0,160,160);
+  c.fillStyle = PAL.grid; for(let i=0;i<n;i++) for(let j=0;j<n;j++) if((i+j)%2) c.fillRect(i*z, j*z, z, z);
+  // food: a little pixel apple
+  const f = G.food; c.fillStyle = PAL.food; c.fillRect(f.x*z+1, f.y*z+2, 6, 5); c.fillRect(f.x*z+2, f.y*z+1, 4, 7);
+  c.fillStyle = PAL.snake; c.fillRect(f.x*z+4, f.y*z, 2, 2);
+  G.body.forEach((b,i)=>{ c.fillStyle = i ? PAL.snake : PAL.head; c.fillRect(b.x*z+1, b.y*z+1, z-2, z-2); });
+  const h = G.body[0]; c.fillStyle = PAL.eye; c.fillRect(h.x*z + (G.dir.x>0?5:G.dir.x<0?1:2), h.y*z + (G.dir.y>0?5:G.dir.y<0?1:2), 2, 2);
+}
+
+/* ---- Puff Run (one-tap flier) ---- */
+function puffFlap(){ if(G.state!=='play') return; G.vy = -3.1; beep(660, 40, .12); }
+function puffStep(){
+  G.t++; G.vy = Math.min(4.5, G.vy + 0.2); G.y += G.vy; G.ground = (G.ground + 1) % 8;
+  const speed = 1.1 + Math.min(0.9, G.score*0.03), gap = Math.max(46, 62 - G.score);
+  if(G.t % Math.round(96/speed) === 0) G.cans.push({x:144, top: 18 + Math.random()*(150-gap-18), gap, passed:false});
+  G.cans.forEach(k=>{ k.x -= speed; if(!k.passed && k.x + 20 < 28){ k.passed = true; gScore(G.score+1); beep(990, 60, .15); } });
+  G.cans = G.cans.filter(k=>k.x > -24);
+  G.stars.forEach(s=>{ s.x -= .25; if(s.x<0) s.x = 144; });
+  const px = 28, py = G.y, pw = 10, ph = 8;
+  if(py < 0 || py + ph > 182) return gOver();
+  if(G.cans.some(k=> px+pw > k.x+1 && px < k.x+19 && (py < k.top || py+ph > k.top+k.gap))) return gOver();
+}
+function canStack(c, x, y0, y1){ // a column of stacked pouch cans
+  for(let y=y0; y<y1; y+=10){
+    const h = Math.min(10, y1-y);
+    c.fillStyle = PAL.can; c.fillRect(x, y, 20, h);
+    c.fillStyle = PAL.canHi; c.fillRect(x+3, y, 2, h);
+    c.fillStyle = PAL.canLid; c.fillRect(x-1, y, 22, Math.min(2,h));
+  }
+}
+function puffDraw(){
+  const c = gctx();
+  c.fillStyle = PAL.bg; c.fillRect(0,0,144,200);
+  c.fillStyle = PAL.star; G.stars.forEach(s=>c.fillRect(Math.round(s.x), Math.round(s.y), 1, 1));
+  G.cans.forEach(k=>{ const x = Math.round(k.x); canStack(c, x, 0, Math.round(k.top)); canStack(c, x, Math.round(k.top+k.gap), 182); });
+  c.fillStyle = PAL.ground; c.fillRect(0, 182, 144, 18);
+  c.fillStyle = PAL.grid; for(let x=-G.ground; x<144; x+=8) c.fillRect(x, 184, 4, 2);
+  const py = Math.round(G.y), wob = G.state==='ready' ? Math.round(Math.sin(Date.now()/200)*2) : 0;
+  PUFF.forEach((row,j)=>[...row].forEach((ch,i)=>{ if(ch==='.') return; c.fillStyle = ch==='O' ? PAL.eye : PAL.puff; c.fillRect(28+i, py+j+wob, 1, 1); }));
+}
+
+/* ---- input ---- */
+document.addEventListener('click', e=>{
+  const t = e.target.closest('[data-game],#g-close,[data-dir]'); if(!t) return;
+  if(t.dataset.game){ openGame(t.dataset.game); return; }
+  if(t.id==='g-close'){ closeGame(); return; }
+  if(t.dataset.dir && G){ if(G.state!=='play') gStart(); snakeTurn(t.dataset.dir); }
+});
+let gTouch = null;
+$('#g-stage').addEventListener('pointerdown', e=>{
+  if(!G) return; e.preventDefault();
+  if(G.state!=='play'){ gStart(); if(G.kind==='puff') puffFlap(); return; }
+  if(G.kind==='puff') puffFlap(); else gTouch = {x:e.clientX, y:e.clientY};
+});
+$('#g-stage').addEventListener('pointerup', e=>{
+  if(!G || G.kind!=='snake' || !gTouch) return;
+  const dx = e.clientX - gTouch.x, dy = e.clientY - gTouch.y; gTouch = null;
+  if(Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+  snakeTurn(Math.abs(dx) > Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up'));
+});
+document.addEventListener('keydown', e=>{
+  if(!G) return;
+  const k = {ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right'}[e.key];
+  if(e.key===' ' || k){ e.preventDefault(); if(G.state!=='play') gStart(); if(G.kind==='puff') puffFlap(); else if(k) snakeTurn(k); }
+  if(e.key==='Escape') closeGame();
+});
 
 function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); }
 function show(v){
