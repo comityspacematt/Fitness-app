@@ -358,6 +358,14 @@ h2 .ico{margin-right:6px;color:var(--accent)}
       <li>Tripping is normal. Just reset and keep going — or jump without the rope until the timer ends.</li>
     </ul>
   </div>
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="muted small">Your data only lives on this phone. Save a backup file to Files or iCloud Drive so you never lose your history, plan, quit progress or photos.</p>
+    <p class="small" id="bk-last"></p>
+    <button class="primary block" id="bk-export" style="margin-top:6px">Export backup</button>
+    <button class="block ghost" id="bk-import" style="margin-top:8px">Import backup</button>
+    <input type="file" id="bk-file" accept=".json,application/json" hidden>
+  </div>
   <button class="block ghost" id="check-update">Check for updates</button>
   <p class="muted small" style="text-align:center" id="app-version"></p>
   <button class="block ghost" id="reset" style="color:#ff8080">Reset all data</button>
@@ -1074,6 +1082,8 @@ function pdb(){
 }
 async function pPut(rec){ const db = await pdb(); return new Promise((res,rej)=>{ const tx = db.transaction('photos','readwrite'); tx.objectStore('photos').put(rec); tx.oncomplete = res; tx.onerror = ()=>rej(tx.error); }); }
 async function pGet(id){ const db = await pdb(); return new Promise((res,rej)=>{ const q = db.transaction('photos').objectStore('photos').get(id); q.onsuccess = ()=>res(q.result); q.onerror = ()=>rej(q.error); }); }
+async function pAll(){ const db = await pdb(); return new Promise((res,rej)=>{ const q = db.transaction('photos').objectStore('photos').getAll(); q.onsuccess = ()=>res(q.result||[]); q.onerror = ()=>rej(q.error); }); }
+async function pClear(){ const db = await pdb(); return new Promise((res,rej)=>{ const tx = db.transaction('photos','readwrite'); tx.objectStore('photos').clear(); tx.oncomplete = res; tx.onerror = ()=>rej(tx.error); }); }
 async function pDel(id){ const db = await pdb(); return new Promise((res,rej)=>{ const tx = db.transaction('photos','readwrite'); tx.objectStore('photos').delete(id); tx.oncomplete = res; tx.onerror = ()=>rej(tx.error); }); }
 async function pUrl(id){
   if(PURL[id]) return PURL[id];
@@ -1728,7 +1738,7 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('keyup', e=>{ if(G && G.kind==='tunnel' && (e.key==='ArrowLeft' || e.key==='ArrowRight')) G.steer = 0; });
 
-function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); }
+function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); }
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
@@ -1803,7 +1813,56 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '11 · Tunnel Run';
+const APP_VERSION = '12 · Backup';
+
+/* ---- Backup: export / import everything (settings, history, plan, quit, photos) ---- */
+const blobToDataURL = b => new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); });
+function renderBackup(){
+  const el = $('#bk-last'); if(!el) return;
+  if(!S.lastBackup){ el.innerHTML = '<span style="color:var(--warn)">No backup yet.</span>'; return; }
+  const days = Math.floor((Date.now() - S.lastBackup)/864e5);
+  el.innerHTML = `Last backup: <b>${new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</b>` +
+    (days >= 14 ? ` <span style="color:var(--warn)">· ${days} days ago, time for a fresh one</span>` : '');
+}
+$('#bk-export').onclick = async ()=>{
+  const btn = $('#bk-export'); btn.disabled = true; btn.textContent = 'Preparing…';
+  try{
+    let photos = [];
+    try{ photos = await Promise.all((await pAll()).map(async r => ({id:r.id, date:r.date, ts:r.ts, data: await blobToDataURL(r.blob)}))); }catch(e){}
+    const prevBackup = S.lastBackup; S.lastBackup = Date.now();
+    const backup = {app:'workout-nudge', format:1, exportedAt:new Date().toISOString(), state:S, photos};
+    const name = `workout-backup-${dkey()}.json`;
+    const file = new File([JSON.stringify(backup)], name, {type:'application/json'});
+    let done = false;
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file], title:'Workout backup'}); done = true; }
+      catch(e){ if(e && e.name === 'AbortError'){ S.lastBackup = prevBackup; btn.disabled = false; btn.textContent = 'Export backup'; return; } }
+    }
+    if(!done){ // fallback: regular download
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+      document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    }
+    save(); renderBackup();
+    btn.textContent = `Saved ✓ (${photos.length} photo${photos.length===1?'':'s'})`;
+  }catch(e){ alert('Export failed: ' + (e && e.message || e)); btn.textContent = 'Export backup'; }
+  setTimeout(()=>{ btn.disabled = false; btn.textContent = 'Export backup'; }, 2500);
+};
+$('#bk-import').onclick = ()=> $('#bk-file').click();
+$('#bk-file').addEventListener('change', async e=>{
+  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  let b;
+  try{ b = JSON.parse(await f.text()); }catch(err){ alert('That file isn\'t a valid backup.'); return; }
+  if(!b || b.app !== 'workout-nudge' || !b.state){ alert('That file isn\'t a Workout backup.'); return; }
+  const when = b.exportedAt ? new Date(b.exportedAt).toLocaleString() : 'unknown date';
+  const n = (b.state.log||[]).length, np = (b.photos||[]).length;
+  if(!confirm(`Restore backup from ${when}?\n\n${n} workouts, ${np} photos${b.state.quit?', quit progress':''}.\n\nThis replaces everything currently in the app.`)) return;
+  try{
+    await pClear().catch(()=>{});
+    for(const ph of (b.photos||[])){ const blob = await (await fetch(ph.data)).blob(); await pPut({id:ph.id, blob, date:ph.date, ts:ph.ts}); }
+    localStorage.setItem('wn', JSON.stringify(b.state));
+    alert('Backup restored ✓'); location.reload();
+  }catch(err){ alert('Restore failed: ' + (err && err.message || err)); }
+});
 $('#app-version').textContent = 'App version ' + APP_VERSION;
 $('#check-update').onclick = async ()=>{
   $('#check-update').textContent = 'Checking…';
