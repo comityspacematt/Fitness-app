@@ -434,7 +434,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
     <div class="muted small" style="text-align:left">Play a game while it passes:</div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
       <button class="block" data-game="snake" style="padding:12px 6px">Snake</button>
-      <button class="block" data-game="puff" style="padding:12px 6px">Pouch Run</button>
+      <button class="block" data-game="puff" style="padding:12px 6px">Pouch Float</button>
       <button class="block" data-game="tunnel" style="padding:12px 6px">Tunnel Run</button>
     </div>
     <button class="primary block" id="sos-win"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg> I beat it</button>
@@ -1560,7 +1560,7 @@ function gReset(){
   } else if(G.kind==='tunnel'){
     tunnelReset();
   } else {
-    Object.assign(G, {y:90, vy:0, cans:[], t:0, ground:0, stars:Array.from({length:18},()=>({x:Math.random()*144, y:Math.random()*170}))});
+    Object.assign(G, {y:90, vy:0, cans:[], cigs:[], t:0, ground:0, stars:Array.from({length:18},()=>({x:Math.random()*144, y:Math.random()*170}))});
   }
 }
 function gFood(){
@@ -1616,18 +1616,39 @@ function snakeDraw(){
   const h = G.body[0]; c.fillStyle = PAL.eye; c.fillRect(h.x*z + (G.dir.x>0?5:G.dir.x<0?1:2), h.y*z + (G.dir.y>0?5:G.dir.y<0?1:2), 2, 2);
 }
 
-/* ---- Pouch Run (one-tap flier: steer a pouch through the cans) ---- */
+/* ---- Pixel cigarette obstacle (12x3 + smoke), shared by Pouch Float and Tunnel Run ---- */
+const CIG_W = 12, CIG_H = 3;
+function drawCig(c, x, y){
+  x = Math.round(x); y = Math.round(y);
+  c.fillStyle = '#d9893a'; c.fillRect(x, y, 3, CIG_H);            // filter
+  c.fillStyle = '#b86d26'; c.fillRect(x+1, y+1, 1, 1);             // filter speckle
+  c.fillStyle = '#f4f4f0'; c.fillRect(x+3, y, 8, CIG_H);           // paper
+  c.fillStyle = '#ff4d2e'; c.fillRect(x+11, y, 1, CIG_H);          // ember
+  c.fillStyle = '#ffd166'; c.fillRect(x+11, y+1, 1, 1);
+  const f = Math.floor(Date.now()/160) % 3;                        // drifting smoke
+  c.fillStyle = '#8a93a3'; c.fillRect(x+11+(f%2), y-2-f, 1, 1);
+  c.fillStyle = '#5d6573'; c.fillRect(x+10+(f===2?2:0), y-4-f, 1, 1);
+}
+
+/* ---- Pouch Float (one-tap flier: steer a pouch through the cans, dodge the cigs) ---- */
 function puffFlap(){ if(G.state!=='play') return; G.vy = -3.1; beep(660, 40, .12); }
 function puffStep(){
   G.t++; G.vy = Math.min(4.5, G.vy + 0.2); G.y += G.vy; G.ground = (G.ground + 1) % 8;
   const speed = 1.1 + Math.min(0.9, G.score*0.03), gap = Math.max(46, 62 - G.score);
-  if(G.t % Math.round(96/speed) === 0) G.cans.push({x:144, top: 18 + Math.random()*(150-gap-18), gap, passed:false});
+  const every = Math.round(96/speed);
+  if(G.t % every === 0) G.cans.push({x:144, top: 18 + Math.random()*(150-gap-18), gap, passed:false});
+  // after a few points, cigarettes float in the open space halfway between can stacks
+  if(G.score >= 2 && G.t % every === Math.floor(every/2) && Math.random() < Math.min(0.8, 0.35 + G.score*0.03))
+    G.cigs.push({x:144, base: 24 + Math.random()*130, ph: Math.random()*6.28});
+  G.cigs.forEach(k=>{ k.x -= speed; k.y = k.base + Math.sin(G.t/22 + k.ph)*10; });
+  G.cigs = G.cigs.filter(k=>k.x > -16);
   G.cans.forEach(k=>{ k.x -= speed; if(!k.passed && k.x + 20 < 28){ k.passed = true; gScore(G.score+1); beep(990, 60, .15); } });
   G.cans = G.cans.filter(k=>k.x > -24);
   G.stars.forEach(s=>{ s.x -= .25; if(s.x<0) s.x = 144; });
   const px = 28, py = G.y, pw = 14, ph = 9;
   if(py < 0 || py + ph > 182) return gOver();
   if(G.cans.some(k=> px+pw > k.x+1 && px < k.x+19 && (py < k.top || py+ph > k.top+k.gap))) return gOver();
+  if(G.cigs.some(k=> px+pw-1 > k.x && px+1 < k.x+CIG_W && py+ph-1 > k.y && py+1 < k.y+CIG_H)) return gOver();
 }
 function canStack(c, x, y0, y1){ // a column of stacked pouch cans
   for(let y=y0; y<y1; y+=10){
@@ -1642,6 +1663,7 @@ function puffDraw(){
   c.fillStyle = PAL.bg; c.fillRect(0,0,144,200);
   c.fillStyle = PAL.star; G.stars.forEach(s=>c.fillRect(Math.round(s.x), Math.round(s.y), 1, 1));
   G.cans.forEach(k=>{ const x = Math.round(k.x); canStack(c, x, 0, Math.round(k.top)); canStack(c, x, Math.round(k.top+k.gap), 182); });
+  G.cigs.forEach(k=>drawCig(c, k.x, k.y));
   c.fillStyle = PAL.ground; c.fillRect(0, 182, 144, 18);
   c.fillStyle = PAL.grid; for(let x=-G.ground; x<144; x+=8) c.fillRect(x, 184, 4, 2);
   const py = Math.round(G.y), wob = G.state==='ready' ? Math.round(Math.sin(Date.now()/200)*2) : 0;
@@ -1662,11 +1684,15 @@ function tunnelRow(){
   const lo = w/2 + 3, hi = TW - w/2 - 3;
   if(G.cx < lo){ G.cx = lo; G.vel = Math.abs(G.vel); } if(G.cx > hi){ G.cx = hi; G.vel = -Math.abs(G.vel); }
   const row = {l: Math.round(G.cx - w/2), w: Math.round(w)};
-  if(Math.random() < 0.035) row.orb = row.l + 6 + Math.round(Math.random()*(row.w-12));
+  // cigarettes lie across the tunnel: always leave room to run past
+  G.sinceCig++;
+  if(t > 180 && G.sinceCig > Math.max(9, 26 - t/250) && Math.random() < 0.3){
+    row.cig = row.l + 2 + Math.round(Math.random()*(row.w - CIG_W - 4)); G.sinceCig = 0;
+  } else if(Math.random() < 0.035) row.orb = row.l + 6 + Math.round(Math.random()*(row.w-12));
   return row;
 }
 function tunnelReset(){
-  Object.assign(G, {t:0, cx:TW/2, vel:0, px:TW/2-4, steer:0, off:0, dist:0, bonus:0, rows:[]});
+  Object.assign(G, {t:0, cx:TW/2, vel:0, px:TW/2-4, steer:0, off:0, dist:0, bonus:0, rows:[], sinceCig:0});
   for(let i=0;i<TH/TROW+2;i++) G.rows.push({l:TW/2-46, w:92});
 }
 function tunnelStep(){
@@ -1681,6 +1707,7 @@ function tunnelStep(){
     const y = i*TROW + G.off - TROW, r = G.rows[i];
     if(y + TROW <= TPY+1 || y >= TPY + 8) continue;
     if(G.px + 1 < r.l || G.px + 7 > r.l + r.w) return gOver();
+    if(r.cig != null && y + CIG_H > TPY+1 && G.px + 7 > r.cig && G.px + 1 < r.cig + CIG_W) return gOver();
     if(r.orb != null && Math.abs(r.orb - (G.px+4)) < 6){ r.orb = null; G.bonus += 5; beep(1175, 60, .15); }
   }
 }
@@ -1694,6 +1721,7 @@ function tunnelDraw(){
     c.fillRect(r.l - 6, y, 4, TROW); c.fillRect(r.l + r.w + 2, y, 4, TROW);
     c.fillStyle = '#6f86b0'; c.fillRect(r.l - 1, y, 1, TROW); c.fillRect(r.l + r.w, y, 1, TROW); // glowing edge
     if(i % 6 === 0){ c.fillStyle = PAL.grid; c.fillRect(r.l + (r.w>>1), y, 1, 2); }               // lane dashes
+    if(r.cig != null) drawCig(c, r.cig, y);
     if(r.orb != null){ c.fillStyle = '#7cf0c4'; c.fillRect(r.orb-2, y-1, 4, 4); c.fillStyle = '#d9fff0'; c.fillRect(r.orb-1, y, 1, 1); }
   });
   const f = RUNNER[Math.floor(G.t/8) % 2];
@@ -1702,8 +1730,8 @@ function tunnelDraw(){
 
 const GAMES = {
   snake:  {title:'Snake',      w:160, h:160, hint:'Swipe or use the arrows',               step:snakeStep,  draw:snakeDraw},
-  puff:   {title:'Pouch Run',  w:144, h:200, hint:'Tap to float · dodge the cans',          step:puffStep,   draw:puffDraw},
-  tunnel: {title:'Tunnel Run', w:TW,  h:TH,  hint:'Hold left or right side to steer · grab the green orbs', step:tunnelStep, draw:tunnelDraw},
+  puff:   {title:'Pouch Float', w:144, h:200, hint:'Tap to float · dodge the cans and cigs',          step:puffStep,   draw:puffDraw},
+  tunnel: {title:'Tunnel Run', w:TW,  h:TH,  hint:'Hold left or right to steer · dodge the cigs · grab the green orbs', step:tunnelStep, draw:tunnelDraw},
 };
 
 /* ---- input ---- */
@@ -1813,7 +1841,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '12 · Backup';
+const APP_VERSION = '13 · Cigs';
 
 /* ---- Backup: export / import everything (settings, history, plan, quit, photos) ---- */
 const blobToDataURL = b => new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); });
