@@ -423,7 +423,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   <div style="width:100%;max-width:420px;display:grid;gap:8px;margin-top:12px">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button class="block" data-game="snake">Play Snake</button>
-      <button class="block" data-game="puff">Play Puff Run</button>
+      <button class="block" data-game="puff">Play Pouch Run</button>
     </div>
     <button class="primary block" id="sos-win"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg> I beat it</button>
     <button class="block ghost" id="sos-lose">I had one: log it and move on</button>
@@ -1507,8 +1507,17 @@ setInterval(()=>{ // live pouch-free clock
 
 /* ================= CRAVING ARCADE =================
    Two tiny 8-bit games to ride out a craving. Physics run on a fixed 60 Hz step. */
-const PAL = {bg:'#0b1410', grid:'#10201a', snake:'#3ecf8e', head:'#9cf5cd', food:'#ffb347', can:'#5d6b82', canHi:'#8d9bb3', canLid:'#c8d1e0', puff:'#eef6ff', eye:'#0b1410', star:'#24413a', ground:'#1d3a2f'};
-const PUFF = ['..XXXX....','.XXXXXX.X.','XXXXXXXXXX','XXOXXOXXXX','XXXXXXXXXX','XXXX..XXX.','.XXXXXXX..','..X..X....'];
+const PAL = {bg:'#0b1410', grid:'#10201a', snake:'#3ecf8e', head:'#9cf5cd', food:'#ffb347', can:'#5d6b82', canHi:'#8d9bb3', canLid:'#c8d1e0', pouch:'#f4f3ee', crimp:'#c9ccc4', shade:'#dcdcd4', eye:'#0b1410', star:'#24413a', ground:'#1d3a2f'};
+const POUCH = [ // a little nicotine pouch: crimped edges, pillowy body
+  '.c.c.c.c.c.c..',
+  'cXXXXXXXXXXXXc',
+  '.XXXXXXXXXXXX.',
+  'cXXOXXXXXXOXXc',
+  '.XXXXXXXXXXXX.',
+  'cXXXXmmmmXXXXc',
+  '.sXXXXXXXXXXs.',
+  'cssssssssssssc',
+  '..c.c.c.c.c.c.'];
 let G = null;
 const gcv = () => $('#g-cv'), gctx = () => $('#g-cv').getContext('2d');
 function gBest(k){ return ((S.games||{})[k])||0; }
@@ -1520,13 +1529,13 @@ function openGame(kind){
   $('#game').classList.add('on');
   const cv = gcv();
   if(kind==='snake'){ cv.width = 160; cv.height = 160; } else { cv.width = 144; cv.height = 200; }
-  $('#g-title').textContent = kind==='snake' ? 'SNAKE' : 'PUFF RUN';
+  $('#g-title').textContent = kind==='snake' ? 'SNAKE' : 'POUCH RUN';
   $('#g-pad').style.display = kind==='snake' ? '' : 'none';
   $('#g-hint').textContent = kind==='snake' ? 'Swipe or use the arrows' : 'Tap to float · dodge the cans';
   G = {kind, raf:0, last:0, acc:0, state:'ready', score:0};
   gReset(); gScore(0);
   $('#g-best').textContent = `Best: ${gBest(kind)}`;
-  gMsg(`<big>${kind==='snake'?'Snake':'Puff Run'}</big><span>Tap to start</span>`);
+  gMsg(`<big>${kind==='snake'?'Snake':'Pouch Run'}</big><span>Tap to start</span>`);
   G.raf = requestAnimationFrame(gLoop);
 }
 function closeGame(){ if(G) cancelAnimationFrame(G.raf); G = null; $('#game').classList.remove('on'); }
@@ -1590,7 +1599,7 @@ function snakeDraw(){
   const h = G.body[0]; c.fillStyle = PAL.eye; c.fillRect(h.x*z + (G.dir.x>0?5:G.dir.x<0?1:2), h.y*z + (G.dir.y>0?5:G.dir.y<0?1:2), 2, 2);
 }
 
-/* ---- Puff Run (one-tap flier) ---- */
+/* ---- Pouch Run (one-tap flier: steer a pouch through the cans) ---- */
 function puffFlap(){ if(G.state!=='play') return; G.vy = -3.1; beep(660, 40, .12); }
 function puffStep(){
   G.t++; G.vy = Math.min(4.5, G.vy + 0.2); G.y += G.vy; G.ground = (G.ground + 1) % 8;
@@ -1599,7 +1608,7 @@ function puffStep(){
   G.cans.forEach(k=>{ k.x -= speed; if(!k.passed && k.x + 20 < 28){ k.passed = true; gScore(G.score+1); beep(990, 60, .15); } });
   G.cans = G.cans.filter(k=>k.x > -24);
   G.stars.forEach(s=>{ s.x -= .25; if(s.x<0) s.x = 144; });
-  const px = 28, py = G.y, pw = 10, ph = 8;
+  const px = 28, py = G.y, pw = 14, ph = 9;
   if(py < 0 || py + ph > 182) return gOver();
   if(G.cans.some(k=> px+pw > k.x+1 && px < k.x+19 && (py < k.top || py+ph > k.top+k.gap))) return gOver();
 }
@@ -1619,7 +1628,8 @@ function puffDraw(){
   c.fillStyle = PAL.ground; c.fillRect(0, 182, 144, 18);
   c.fillStyle = PAL.grid; for(let x=-G.ground; x<144; x+=8) c.fillRect(x, 184, 4, 2);
   const py = Math.round(G.y), wob = G.state==='ready' ? Math.round(Math.sin(Date.now()/200)*2) : 0;
-  PUFF.forEach((row,j)=>[...row].forEach((ch,i)=>{ if(ch==='.') return; c.fillStyle = ch==='O' ? PAL.eye : PAL.puff; c.fillRect(28+i, py+j+wob, 1, 1); }));
+  const PC = {X:PAL.pouch, c:PAL.crimp, s:PAL.shade, O:PAL.eye, m:PAL.eye};
+  POUCH.forEach((row,j)=>[...row].forEach((ch,i)=>{ if(ch==='.') return; c.fillStyle = PC[ch]; c.fillRect(28+i, py+j+wob, 1, 1); }));
 }
 
 /* ---- input ---- */
