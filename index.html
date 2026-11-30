@@ -421,9 +421,11 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   </div>
   <div class="muted small" id="sos-breath" style="min-height:20px"></div>
   <div style="width:100%;max-width:420px;display:grid;gap:8px;margin-top:12px">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <button class="block" data-game="snake">Play Snake</button>
-      <button class="block" data-game="puff">Play Pouch Run</button>
+    <div class="muted small" style="text-align:left">Play a game while it passes:</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+      <button class="block" data-game="snake" style="padding:12px 6px">Snake</button>
+      <button class="block" data-game="puff" style="padding:12px 6px">Pouch Run</button>
+      <button class="block" data-game="tunnel" style="padding:12px 6px">Tunnel Run</button>
     </div>
     <button class="primary block" id="sos-win"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg> I beat it</button>
     <button class="block ghost" id="sos-lose">I had one: log it and move on</button>
@@ -1528,14 +1530,14 @@ function gScore(n){ G.score = n; $('#g-score').textContent = n; }
 function openGame(kind){
   $('#game').classList.add('on');
   const cv = gcv();
-  if(kind==='snake'){ cv.width = 160; cv.height = 160; } else { cv.width = 144; cv.height = 200; }
-  $('#g-title').textContent = kind==='snake' ? 'SNAKE' : 'POUCH RUN';
+  const D = GAMES[kind]; cv.width = D.w; cv.height = D.h;
+  $('#g-title').textContent = D.title.toUpperCase();
   $('#g-pad').style.display = kind==='snake' ? '' : 'none';
-  $('#g-hint').textContent = kind==='snake' ? 'Swipe or use the arrows' : 'Tap to float · dodge the cans';
+  $('#g-hint').textContent = D.hint;
   G = {kind, raf:0, last:0, acc:0, state:'ready', score:0};
   gReset(); gScore(0);
   $('#g-best').textContent = `Best: ${gBest(kind)}`;
-  gMsg(`<big>${kind==='snake'?'Snake':'Pouch Run'}</big><span>Tap to start</span>`);
+  gMsg(`<big>${D.title}</big><span>Tap to start</span>`);
   G.raf = requestAnimationFrame(gLoop);
 }
 function closeGame(){ if(G) cancelAnimationFrame(G.raf); G = null; $('#game').classList.remove('on'); }
@@ -1543,6 +1545,8 @@ function gReset(){
   if(G.kind==='snake'){
     Object.assign(G, {cells:20, body:[{x:9,y:10},{x:8,y:10},{x:7,y:10}], dir:{x:1,y:0}, queue:[], tick:0, speed:9, grow:0});
     G.food = gFood();
+  } else if(G.kind==='tunnel'){
+    tunnelReset();
   } else {
     Object.assign(G, {y:90, vy:0, cans:[], t:0, ground:0, stars:Array.from({length:18},()=>({x:Math.random()*144, y:Math.random()*170}))});
   }
@@ -1562,8 +1566,9 @@ function gLoop(ts){
   if(!G) return;
   if(!G.last) G.last = ts;
   G.acc += Math.min(100, ts - G.last); G.last = ts;
-  while(G.acc >= 1000/60){ if(G.state==='play') (G.kind==='snake' ? snakeStep : puffStep)(); G.acc -= 1000/60; }
-  (G.kind==='snake' ? snakeDraw : puffDraw)();
+  const D = GAMES[G.kind];
+  while(G.acc >= 1000/60){ if(G.state==='play') D.step(); G.acc -= 1000/60; }
+  D.draw();
   // craving timer in the HUD
   if(SOS){ const left = Math.max(0, SOS.end - Date.now()); $('#g-timer').textContent = left ? `Craving ${fmt(left/1000)}` : 'Craving passed ✓'; }
   G.raf = requestAnimationFrame(gLoop);
@@ -1632,6 +1637,63 @@ function puffDraw(){
   POUCH.forEach((row,j)=>[...row].forEach((ch,i)=>{ if(ch==='.') return; c.fillStyle = PC[ch]; c.fillRect(28+i, py+j+wob, 1, 1); }));
 }
 
+/* ---- Tunnel Run (steer up a winding cave that keeps narrowing) ---- */
+const RUNNER = [ // two-frame 8x8 runner, seen from behind
+  ['...XX...','...XX...','..XXXX..','.X.XX.X.','...XX...','..X..X..','..X...X.','.X......'],
+  ['...XX...','...XX...','..XXXX..','.X.XX.X.','...XX...','..X..X..','.X...X..','......X.'],
+];
+const TROW = 4, TW = 144, TH = 200, TPY = 172; // row height, canvas size, runner y
+function tunnelRow(){
+  const t = G.t, w = Math.max(38, 92 - t/90);          // tunnel narrows over time
+  G.vel = Math.max(-1.7, Math.min(1.7, G.vel + (Math.random()-0.5)*0.55));
+  G.cx += G.vel;
+  const lo = w/2 + 3, hi = TW - w/2 - 3;
+  if(G.cx < lo){ G.cx = lo; G.vel = Math.abs(G.vel); } if(G.cx > hi){ G.cx = hi; G.vel = -Math.abs(G.vel); }
+  const row = {l: Math.round(G.cx - w/2), w: Math.round(w)};
+  if(Math.random() < 0.035) row.orb = row.l + 6 + Math.round(Math.random()*(row.w-12));
+  return row;
+}
+function tunnelReset(){
+  Object.assign(G, {t:0, cx:TW/2, vel:0, px:TW/2-4, steer:0, off:0, dist:0, bonus:0, rows:[]});
+  for(let i=0;i<TH/TROW+2;i++) G.rows.push({l:TW/2-46, w:92});
+}
+function tunnelStep(){
+  G.t++;
+  const speed = 1.1 + Math.min(1.6, G.t/1800);
+  G.off += speed; G.dist += speed;
+  while(G.off >= TROW){ G.off -= TROW; G.rows.pop(); G.rows.unshift(tunnelRow()); }
+  G.px = Math.max(0, Math.min(TW-8, G.px + G.steer*1.9));
+  gScore(Math.floor(G.dist/10) + G.bonus);
+  // rows under the runner
+  for(let i=0;i<G.rows.length;i++){
+    const y = i*TROW + G.off - TROW, r = G.rows[i];
+    if(y + TROW <= TPY+1 || y >= TPY + 8) continue;
+    if(G.px + 1 < r.l || G.px + 7 > r.l + r.w) return gOver();
+    if(r.orb != null && Math.abs(r.orb - (G.px+4)) < 6){ r.orb = null; G.bonus += 5; beep(1175, 60, .15); }
+  }
+}
+function tunnelDraw(){
+  const c = gctx();
+  c.fillStyle = PAL.bg; c.fillRect(0,0,TW,TH);
+  G.rows.forEach((r,i)=>{
+    const y = Math.round(i*TROW + G.off - TROW);
+    c.fillStyle = '#26324a'; c.fillRect(0, y, r.l, TROW); c.fillRect(r.l + r.w, y, TW - r.l - r.w, TROW);
+    c.fillStyle = ((i + Math.floor(G.dist/TROW)) % 2) ? '#33425f' : '#2c3953';           // brick shimmer
+    c.fillRect(r.l - 6, y, 4, TROW); c.fillRect(r.l + r.w + 2, y, 4, TROW);
+    c.fillStyle = '#6f86b0'; c.fillRect(r.l - 1, y, 1, TROW); c.fillRect(r.l + r.w, y, 1, TROW); // glowing edge
+    if(i % 6 === 0){ c.fillStyle = PAL.grid; c.fillRect(r.l + (r.w>>1), y, 1, 2); }               // lane dashes
+    if(r.orb != null){ c.fillStyle = '#7cf0c4'; c.fillRect(r.orb-2, y-1, 4, 4); c.fillStyle = '#d9fff0'; c.fillRect(r.orb-1, y, 1, 1); }
+  });
+  const f = RUNNER[Math.floor(G.t/8) % 2];
+  f.forEach((row,j)=>[...row].forEach((ch,i)=>{ if(ch==='X'){ c.fillStyle = j<2 ? '#ffd7b0' : (j<5 ? '#ff7a45' : '#eef0f4'); c.fillRect(Math.round(G.px)+i, TPY+j, 1, 1); } }));
+}
+
+const GAMES = {
+  snake:  {title:'Snake',      w:160, h:160, hint:'Swipe or use the arrows',               step:snakeStep,  draw:snakeDraw},
+  puff:   {title:'Pouch Run',  w:144, h:200, hint:'Tap to float · dodge the cans',          step:puffStep,   draw:puffDraw},
+  tunnel: {title:'Tunnel Run', w:TW,  h:TH,  hint:'Hold left or right side to steer · grab the green orbs', step:tunnelStep, draw:tunnelDraw},
+};
+
 /* ---- input ---- */
 document.addEventListener('click', e=>{
   const t = e.target.closest('[data-game],#g-close,[data-dir]'); if(!t) return;
@@ -1642,9 +1704,13 @@ document.addEventListener('click', e=>{
 let gTouch = null;
 $('#g-stage').addEventListener('pointerdown', e=>{
   if(!G) return; e.preventDefault();
-  if(G.state!=='play'){ gStart(); if(G.kind==='puff') puffFlap(); return; }
-  if(G.kind==='puff') puffFlap(); else gTouch = {x:e.clientX, y:e.clientY};
+  const wasPlaying = G.state==='play';
+  if(!wasPlaying) gStart();
+  if(G.kind==='tunnel'){ const r = e.currentTarget.getBoundingClientRect(); G.steer = e.clientX < r.left + r.width/2 ? -1 : 1; G.steerId = e.pointerId; return; }
+  if(G.kind==='puff') puffFlap();
+  else if(wasPlaying) gTouch = {x:e.clientX, y:e.clientY};
 });
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('#g-stage').addEventListener(ev, e=>{ if(G && G.kind==='tunnel' && e.pointerId===G.steerId) G.steer = 0; }));
 $('#g-stage').addEventListener('pointerup', e=>{
   if(!G || G.kind!=='snake' || !gTouch) return;
   const dx = e.clientX - gTouch.x, dy = e.clientY - gTouch.y; gTouch = null;
@@ -1654,9 +1720,11 @@ $('#g-stage').addEventListener('pointerup', e=>{
 document.addEventListener('keydown', e=>{
   if(!G) return;
   const k = {ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right'}[e.key];
-  if(e.key===' ' || k){ e.preventDefault(); if(G.state!=='play') gStart(); if(G.kind==='puff') puffFlap(); else if(k) snakeTurn(k); }
+  if(e.key===' ' || k){ e.preventDefault(); if(G.state!=='play') gStart();
+    if(G.kind==='puff') puffFlap(); else if(G.kind==='tunnel'){ if(k==='left') G.steer = -1; if(k==='right') G.steer = 1; } else if(k) snakeTurn(k); }
   if(e.key==='Escape') closeGame();
 });
+document.addEventListener('keyup', e=>{ if(G && G.kind==='tunnel' && (e.key==='ArrowLeft' || e.key==='ArrowRight')) G.steer = 0; });
 
 function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); }
 function show(v){
