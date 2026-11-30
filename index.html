@@ -358,6 +358,8 @@ h2 .ico{margin-right:6px;color:var(--accent)}
       <li>Tripping is normal. Just reset and keep going — or jump without the rope until the timer ends.</li>
     </ul>
   </div>
+  <button class="block ghost" id="check-update">Check for updates</button>
+  <p class="muted small" style="text-align:center" id="app-version"></p>
   <button class="block ghost" id="reset" style="color:#ff8080">Reset all data</button>
 </section>
 
@@ -1801,10 +1803,24 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
+const APP_VERSION = '11 · Tunnel Run';
+$('#app-version').textContent = 'App version ' + APP_VERSION;
+$('#check-update').onclick = async ()=>{
+  $('#check-update').textContent = 'Checking…';
+  try{ if(swReg) await swReg.update(); }catch(e){}
+  // Reload past every cache; your saved data is untouched
+  location.replace(location.pathname + '?v=' + Date.now());
+};
 $('#reset').onclick = ()=>{ if(confirm('Erase all history, photos and settings?')){ localStorage.removeItem('wn'); try{ indexedDB.deleteDatabase('wn-photos'); }catch(e){} setTimeout(()=>location.reload(), 300); } };
 
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('sw.js').then(r=>{ swReg=r; syncSW(); }).catch(()=>{});
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r=>{ swReg=r; syncSW(); r.update().catch(()=>{}); }).catch(()=>{});
+  // When a new version takes over, reload once, but never in the middle of a workout, craving timer or game.
+  let reloading = false;
+  const applyUpdate = ()=>{ if(reloading) return; if(P || SOS || G){ setTimeout(applyUpdate, 5000); return; } reloading = true; location.reload(); };
+  if(navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', applyUpdate);
+  // Home-screen apps can stay alive for days: check for updates whenever the app comes back to the front
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && swReg) swReg.update().catch(()=>{}); });
 }
 renderAll();
 reminderCheck();

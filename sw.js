@@ -1,9 +1,10 @@
 // Workout Nudge service worker: offline cache + best-effort background reminders.
-const CACHE = 'wn-app-v10';
+const CACHE = 'wn-app-v11';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache so a new install never stores stale files
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(
@@ -11,10 +12,12 @@ self.addEventListener('activate', e => {
   )).then(() => self.clients.claim()));
 });
 // Network first so updates show up; fall back to cache offline.
+// cache: 'no-cache' makes the browser revalidate with GitHub Pages instead of reusing its
+// 10-minute HTTP cache, which is what kept old versions on screen.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then(res => {
+    fetch(e.request, {cache: 'no-cache'}).then(res => {
       const copy = res.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy));
       return res;
