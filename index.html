@@ -76,6 +76,12 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 .switch input:checked+span{background:var(--good);border-color:var(--good)}
 .switch input:checked+span:before{transform:translateX(20px)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.wk-nav{display:flex;align-items:center;gap:2px;margin:0 -8px}
+.wk-scroll{flex:1;min-width:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.wk-scroll::-webkit-scrollbar{display:none}
+.wk-scroll .week{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.wk-arrow{flex:none;width:26px;padding:0;background:none;border:0;color:var(--muted);font-size:28px;line-height:1;align-self:stretch;margin-top:10px}
+.wk-arrow:disabled{opacity:.2}
 .day{text-align:center;font-size:12px;color:var(--muted)}
 .dot{width:30px;height:30px;margin:4px auto 0;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px}
 .dot.plan{border-color:var(--accent)}
@@ -309,8 +315,12 @@ h2 .ico{margin-right:6px;color:var(--accent)}
 <section id="v-log" class="view">
   <h1>Progress</h1>
   <div class="card">
-    <div class="row between"><h2>This week</h2><span class="muted" id="wk-count"></span></div>
-    <div class="week" id="week"></div>
+    <div class="row between"><h2 id="wk-title">This week</h2><span class="muted" id="wk-count"></span></div>
+    <div class="wk-nav">
+      <button class="wk-arrow" id="wk-prev" aria-label="Previous week">&lsaquo;</button>
+      <div class="wk-scroll" id="week"></div>
+      <button class="wk-arrow" id="wk-next" aria-label="Next week">&rsaquo;</button>
+    </div>
   </div>
   <div class="card">
     <div class="stats" style="margin-top:0">
@@ -1038,17 +1048,59 @@ function streak(){
   while(weekCount(d) >= goal){ n++; d.setDate(d.getDate()-7); }
   return n;
 }
+/* Week strip: one panel per week, oldest on the left, this week on the right.
+   Swipe (or tap the arrows) to look back. wkView = how many weeks back is showing. */
+let wkView = 0, wkTotal = 1, wkLock = 0;
+function weeksBack(d){ return Math.round((weekStart(new Date()) - weekStart(d)) / (7*864e5)); }
+function wkLabel(back){
+  if(back===0) return 'This week';
+  if(back===1) return 'Last week';
+  const a = weekStart(new Date()); a.setDate(a.getDate()-7*back);
+  const b = new Date(a); b.setDate(b.getDate()+6);
+  const f = {month:'short',day:'numeric'};
+  return a.getMonth()===b.getMonth() ? `${a.toLocaleDateString(undefined,f)} – ${b.getDate()}` : `${a.toLocaleDateString(undefined,f)} – ${b.toLocaleDateString(undefined,f)}`;
+}
+function wkHeader(){
+  const ref = new Date(); ref.setDate(ref.getDate()-7*wkView);
+  $('#wk-title').textContent = wkLabel(wkView);
+  $('#wk-count').textContent = `${weekCount(ref)} / ${S.days.length||3} goal`;
+  $('#wk-prev').disabled = wkView >= wkTotal-1;
+  $('#wk-next').disabled = wkView <= 0;
+}
+function wkGo(back, smooth){
+  const el = $('#week'); wkView = Math.max(0, Math.min(wkTotal-1, back));
+  if(smooth) wkLock = Date.now() + 600;   // quick repeat taps keep counting from the target week
+  el.scrollTo({left:(wkTotal-1-wkView)*el.clientWidth, behavior: smooth?'smooth':'auto'});
+  wkHeader();
+}
+$('#week').addEventListener('scroll', ()=>{
+  const el = $('#week'); if(!el.clientWidth || Date.now() < wkLock) return;
+  const back = wkTotal-1-Math.round(el.scrollLeft/el.clientWidth);
+  if(back!==wkView){ wkView = Math.max(0, Math.min(wkTotal-1, back)); wkHeader(); }
+}, {passive:true});
+$('#wk-prev').onclick = ()=> wkGo(wkView+1, true);
+$('#wk-next').onclick = ()=> wkGo(wkView-1, true);
 function renderLog(){
-  const ws = weekStart(new Date()); const tk = dkey();
+  const tk = dkey();
   const dates = new Set(S.log.map(l=>l.date));
-  let html=''; let cnt=0;
-  for(let i=0;i<7;i++){
-    const d = new Date(ws); d.setDate(d.getDate()+i); const k = dkey(d);
-    const hit = dates.has(k); if(hit) cnt++;
-    html += `<div class="day">${DAYS[d.getDay()]}<div class="dot ${hit?'hit':''} ${S.days.includes(d.getDay())?'plan':''} ${k===tk?'today':''}">${hit?ICO('check'):d.getDate()}</div></div>`;
+  // Go back to the first logged workout, and always show at least 8 weeks.
+  const oldest = S.log.reduce((m,l)=>Math.max(m, weeksBack(new Date(l.date+'T12:00'))), 0);
+  wkTotal = Math.max(8, oldest+1);
+  let html='';
+  for(let back=wkTotal-1; back>=0; back--){
+    const ws = weekStart(new Date()); ws.setDate(ws.getDate()-7*back);
+    html += `<div class="week" aria-label="${wkLabel(back)}">`;
+    for(let i=0;i<7;i++){
+      const d = new Date(ws); d.setDate(d.getDate()+i); const k = dkey(d);
+      const hit = dates.has(k);
+      // Planned-day rings only on this week: past weeks may have had a different schedule.
+      const plan = back===0 && S.days.includes(d.getDay());
+      html += `<div class="day">${DAYS[d.getDay()]}<div class="dot ${hit?'hit':''} ${plan?'plan':''} ${k===tk?'today':''}">${hit?ICO('check'):d.getDate()}</div></div>`;
+    }
+    html += '</div>';
   }
   $('#week').innerHTML = html;
-  $('#wk-count').textContent = `${cnt} / ${S.days.length||3} goal`;
+  wkGo(wkView, false);
   $('#s-total').textContent = S.log.length;
   $('#s-min').textContent = S.log.reduce((a,l)=>a+(l.mins||0),0);
   $('#s-streak').textContent = streak();
@@ -1770,7 +1822,7 @@ function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind();
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
-  window.scrollTo(0,0); renderAll();
+  window.scrollTo(0,0); if(v==='log') wkView = 0; renderAll();
 }
 document.querySelector('nav').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) show(b.dataset.v); });
 document.addEventListener('click', e=>{
