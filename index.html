@@ -83,6 +83,18 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 .dot.today{box-shadow:0 0 0 2px var(--text)}
 .log-item{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
 .log-item:first-child{border-top:0}
+#pick{position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+#pick.on{display:flex}
+.pk-sheet{background:var(--card);width:100%;max-width:560px;height:88vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;padding:16px 16px calc(12px + env(safe-area-inset-bottom))}
+.pk-list{overflow:auto;flex:1;margin-top:8px;-webkit-overflow-scrolling:touch}
+.pk-item{display:block;width:100%;text-align:left;background:transparent;border-top:1px solid var(--line);border-radius:0;padding:10px 4px}
+.pk-item .name{font-weight:600}
+.pk-item.cur{opacity:.4}
+.pk-search{width:100%;font:inherit;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+.chips.scroll .chip{flex:none}
+.chip.lbl{background:none;border:0;padding:8px 2px;color:var(--muted)}
+.sched select{padding:6px 8px;font-size:14px;max-width:170px}
 .note{background:var(--card2);border-radius:12px;padding:12px;font-size:14px;color:var(--muted);margin-top:10px}
 .note b{color:var(--text)}
 
@@ -233,6 +245,9 @@ h2 .ico{margin-right:6px;color:var(--accent)}
     <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
   </defs>
 </svg>
@@ -250,7 +265,12 @@ h2 .ico{margin-right:6px;color:var(--accent)}
     </div>
     <div class="chips" id="mode-chips" style="margin-top:12px"></div>
     <div class="chips" id="focus-chips" style="margin-top:8px"></div>
+    <div class="chips" id="round-chips" style="margin-top:8px"></div>
     <div id="c-list" style="margin-top:8px"></div>
+    <div class="row" style="gap:8px;margin-top:6px">
+      <button class="icon-btn" id="c-add" style="flex:1"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> Add a move</button>
+      <button class="icon-btn" id="c-lib" style="flex:1"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg> Library</button>
+    </div>
     <div class="note" id="c-format"></div>
     <button class="primary block" style="margin-top:12px" id="c-start"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Start circuit</button>
   </div>
@@ -471,6 +491,17 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   <button class="primary block" id="d-ok" style="max-width:320px;margin-top:10px">Nice</button>
 </div>
 
+<div id="pick" role="dialog" aria-modal="true" aria-labelledby="pk-title">
+  <div class="pk-sheet">
+    <div class="row between"><div><h2 id="pk-title" style="margin:0">Pick a move</h2><div class="muted small" id="pk-sub"></div></div>
+      <button class="icon-btn" id="pk-close">Close</button></div>
+    <div class="chips" id="pk-actions" style="margin-top:10px"></div>
+    <input class="pk-search" id="pk-q" type="search" placeholder="Search moves" autocomplete="off">
+    <div class="chips scroll" id="pk-cats" style="margin-top:10px"></div>
+    <div class="pk-list" id="pk-list"></div>
+  </div>
+</div>
+
 <input type="file" id="photo-in" accept="image/*" hidden>
 <div id="pv" role="dialog" aria-modal="true" aria-label="Workout photo">
   <img id="pv-img" alt="">
@@ -558,13 +589,108 @@ const LIB = [
   {n:'Skaters',c:'cardio',w:'Bodyweight',cue:'Leap side to side, land soft on one leg.'},
   {n:'Squat Jumps',c:'cardio',w:'Bodyweight',cue:'Squat, explode up, land softly back into the squat.'},
   {n:'Fast Feet',c:'cardio',w:'Bodyweight',cue:'Quick little steps in place, low and athletic.'},
+  // ---- expanded library ----
+  // LOWER
+  {n:'Dumbbell Front Squat',c:'lower',w:'10 lb DBs',cue:'DBs on shoulders, elbows up, sit straight down between your heels.'},
+  {n:'Split Squat',c:'lower',w:'10 lb DBs',side:1,cue:'Staggered stance, drop back knee straight down, front shin stays vertical.'},
+  {n:'Walking Lunge',c:'lower',w:'10 lb DBs',side:1,cue:'Long step forward, back knee kisses the floor, drive up into the next step.'},
+  {n:'Curtsy Lunge',c:'lower',w:'10 lb DBs',side:1,cue:'Step back and across behind you, knee down, hips square. Alternate.'},
+  {n:'Lateral Lunge',c:'lower',w:'35 lb DB',side:1,cue:'Hold DB at chest, big step sideways, sit into that hip, other leg straight.'},
+  {n:'Dumbbell Hip Thrust',c:'lower',w:'35 lb DB',base:15,cue:'Upper back on couch, DB on hips, drive hips up until flat, squeeze 1 sec.'},
+  {n:'Single-Leg Glute Bridge',c:'lower',w:'Bodyweight',side:1,cue:'One foot planted, other leg up, drive hips up through your heel.'},
+  {n:'1½ Goblet Squat',c:'lower',w:'35 lb DB',base:8,cue:'Squat down, come halfway up, back down, then stand. That\'s one rep.'},
+  {n:'Banded Squat',c:'lower',w:'15 lb band',base:15,cue:'Stand on band, handles at shoulders, squat deep and stand tall.'},
+  {n:'Banded Glute Kickback',c:'lower',w:'10 lb band',side:1,base:15,cue:'Band around feet, on all fours, kick one heel back and up, squeeze.'},
+  {n:'Banded Clamshell',c:'lower',w:'5 lb band',side:1,base:15,cue:'Lie on side, knees bent, band above knees, open top knee, slow down.'},
+  {n:'Dumbbell Calf Raise',c:'lower',w:'35 lb DB',side:1,base:15,cue:'One foot on a step, hold DB same side, rise high, lower below the step.'},
+  {n:'Cossack Squat',c:'lower',w:'Bodyweight',side:1,base:8,cue:'Wide stance, sit deep into one side, other leg straight, toes up.'},
+  {n:'Suitcase Deadlift',c:'lower',w:'35 lb DB',side:1,cue:'DB at one side, hinge down and stand without leaning. Switch halfway.'},
+  // PUSH
+  {n:'Incline Push-Ups',c:'push',w:'Bodyweight',base:12,cue:'Hands on couch or counter, body straight, chest to the edge.'},
+  {n:'Decline Push-Ups',c:'push',w:'Bodyweight',base:8,cue:'Feet on couch, hands on floor, lower chest with elbows at 45°.'},
+  {n:'Dumbbell Floor Press',c:'push',w:'10 lb DBs',base:15,cue:'Lie down, elbows touch floor, press both DBs up, slow lowering.'},
+  {n:'Squeeze Press',c:'push',w:'10 lb DBs',base:12,cue:'On floor, press DBs together hard the whole rep. Chest burns fast.'},
+  {n:'Floor Fly',c:'push',w:'8 lb DBs',cue:'Lie down, soft elbows, open arms wide to the floor, hug back up.'},
+  {n:'Single-Arm Overhead Press',c:'push',w:'35 lb DB',side:1,base:6,cue:'Brace hard, press DB overhead, no leaning. Switch halfway.'},
+  {n:'Front Raise',c:'push',w:'8 lb DBs',cue:'Arms straight, raise to eye level, lower slowly.'},
+  {n:'Band Overhead Press',c:'push',w:'15 lb band',cue:'Stand on band, press handles overhead, biceps by ears.'},
+  {n:'Band Chest Fly',c:'push',w:'10 lb band',cue:'Band behind you at chest height, hug arms forward, squeeze.'},
+  {n:'Hand-Release Push-Ups',c:'push',w:'Bodyweight',base:8,cue:'Chest to floor, lift hands briefly, press back up. Full range every rep.'},
+  {n:'Tempo Push-Ups',c:'push',w:'Bodyweight',base:6,cue:'4 seconds down, pause, 1 second up. Knees down if needed.'},
+  // PULL
+  {n:'Dumbbell Pullover',c:'pull',w:'35 lb DB',cue:'Lie on floor, DB over chest, lower behind head with soft elbows, pull back.'},
+  {n:'Band Straight-Arm Pulldown',c:'pull',w:'10 lb band',base:15,cue:'Anchor band high, arms straight, sweep down to thighs.'},
+  {n:'Band Single-Arm Row',c:'pull',w:'15 lb band',side:1,cue:'Anchor band at chest height, row elbow back past ribs.'},
+  {n:'Band Bent-Over Row',c:'pull',w:'15 lb band',base:15,cue:'Stand on band, hinge forward, row handles to hips.'},
+  {n:'Band High Row',c:'pull',w:'15 lb band',cue:'Anchor at chest height, pull to upper chest with elbows wide.'},
+  {n:'Alternating Bent-Over Row',c:'pull',w:'10 lb DBs',side:1,cue:'Hinge, row one DB then the other, torso stays still.'},
+  {n:'Dumbbell Shrug',c:'pull',w:'35 lb DB',side:1,base:15,cue:'DB at side, shoulder straight up to ear, hold 1 sec.'},
+  {n:'Supermans',c:'pull',w:'Bodyweight',base:12,cue:'Face down, lift arms, chest and legs, squeeze 2 sec, lower.'},
+  {n:'Prone Y-T Raise',c:'pull',w:'Bodyweight',base:10,cue:'Face down, raise arms in a Y then a T, thumbs up. Slow.'},
+  {n:'Band Rear-Delt Fly',c:'pull',w:'5 lb band',base:15,cue:'Hold band at shoulder height, open arms wide, squeeze shoulder blades.'},
+  // ARMS
+  {n:'Concentration Curl',c:'arms',w:'10 lb DB',side:1,cue:'Seated, elbow on inner thigh, curl up, squeeze at top.'},
+  {n:'Zottman Curl',c:'arms',w:'8 lb DBs',cue:'Curl palms up, rotate palms down at top, lower slowly.'},
+  {n:'Band Curl',c:'arms',w:'15 lb band',base:15,cue:'Stand on band, elbows pinned, curl up and control down.'},
+  {n:'Reverse Curl',c:'arms',w:'8 lb DBs',cue:'Palms down, curl up without swinging. Forearms burn.'},
+  {n:'Cross-Body Hammer Curl',c:'arms',w:'10 lb DBs',cue:'Curl DB across your body toward opposite shoulder. Alternate.'},
+  {n:'Skull Crusher',c:'arms',w:'10 lb DBs',cue:'Lie down, arms up, bend elbows to lower DBs by your ears, extend.'},
+  {n:'Diamond Push-Ups',c:'arms',w:'Bodyweight',base:8,cue:'Hands close under chest, elbows tight. Knees down if needed.'},
+  {n:'Chair Dips',c:'arms',w:'Bodyweight',cue:'Hands on chair edge, lower until elbows hit 90°, press up.'},
+  {n:'Band Overhead Tricep Extension',c:'arms',w:'10 lb band',base:15,cue:'Band under back foot, hands behind head, extend straight up.'},
+  {n:'Close-Grip Floor Press',c:'arms',w:'10 lb DBs',base:15,cue:'DBs touching, elbows tight to sides, press up.'},
+  // FULL BODY
+  {n:'Dumbbell Snatch',c:'full',w:'35 lb DB',side:1,base:8,cue:'Hinge, explode hips and pull DB overhead in one move. Switch halfway.'},
+  {n:'Single-Arm Thruster',c:'full',w:'35 lb DB',side:1,base:6,cue:'DB at shoulder, squat, drive up and press overhead.'},
+  {n:'Man Maker',c:'full',w:'10 lb DBs',base:6,cue:'Push-up on DBs, row each side, jump in, clean and press. That\'s one.'},
+  {n:'Deadlift to Upright Row',c:'full',w:'10 lb DBs',cue:'Hinge down, stand, then pull DBs to chest with elbows high.'},
+  {n:'Lunge with Twist',c:'full',w:'10 lb DB',side:1,cue:'Lunge forward, rotate DB over the front knee, stand. Alternate.'},
+  {n:'Sumo Deadlift High Pull',c:'full',w:'35 lb DB',base:12,cue:'Wide stance, stand up fast and pull DB to chin, elbows high.'},
+  {n:'Turkish Get-Up',c:'full',w:'8 lb DB',side:1,base:2,cue:'DB locked overhead, roll to elbow, hand, bridge, kneel, stand. Reverse it.'},
+  {n:'Single-Arm Clean & Press',c:'full',w:'35 lb DB',side:1,base:5,cue:'Swing DB to shoulder, then press overhead. Switch halfway.'},
+  {n:'Suitcase Carry',c:'full',w:'35 lb DB',hold:40,cue:'Walk tall holding DB at one side, no leaning. Switch halfway.'},
+  {n:'Bear Crawl',c:'full',w:'Bodyweight',hold:30,cue:'Knees 1 inch off the floor, crawl forward and back, hips low.'},
+  {n:'Burpee to Curl',c:'full',w:'8 lb DBs',base:8,cue:'Burpee holding DBs, stand and curl. Step back instead of jumping to modify.'},
+  // CORE
+  {n:'Bird Dog',c:'core',w:'Bodyweight',side:1,base:10,cue:'On all fours, reach opposite arm and leg long, pause 2 sec.'},
+  {n:'Reverse Crunch',c:'core',w:'Bodyweight',cue:'Knees bent, curl hips off the floor toward chest, lower slowly.'},
+  {n:'Heel Taps',c:'core',w:'Bodyweight',base:20,cue:'Shoulders up, reach side to side to touch your heels.'},
+  {n:'Plank Up-Downs',c:'core',w:'Bodyweight',base:10,cue:'Elbow plank to high plank and back, one arm at a time, hips still.'},
+  {n:'Side Plank Hip Dips',c:'core',w:'Bodyweight',side:1,base:10,cue:'Side plank, drop hip toward floor and lift back up.'},
+  {n:'Bear Plank Hold',c:'core',w:'Bodyweight',hold:30,cue:'All fours, knees hover 1 inch off the floor. Breathe.'},
+  {n:'Dumbbell Side Bend',c:'core',w:'35 lb DB',side:1,base:12,cue:'DB at side, lean toward it, pull back up with your obliques.'},
+  {n:'Weighted Dead Bug',c:'core',w:'8 lb DB',base:12,cue:'Hold DB over chest, lower opposite leg slowly, low back stays down.'},
+  {n:'Half-Kneeling Band Chop',c:'core',w:'10 lb band',side:1,cue:'Anchor band high, chop diagonally down across your body.'},
+  {n:'Hollow Rocks',c:'core',w:'Bodyweight',base:15,cue:'Hold the hollow shape and rock gently. Bend knees to ease it.'},
+  {n:'Scissor Kicks',c:'core',w:'Bodyweight',base:20,cue:'Legs low, cross them over and under, low back down.'},
+  {n:'Seated Knee Tucks',c:'core',w:'Bodyweight',cue:'Sit, lean back on hands, pull knees to chest and extend.'},
+  {n:'Windshield Wipers',c:'core',w:'Bodyweight',base:10,cue:'Lie down, knees up, rotate legs side to side, shoulders flat.'},
+  {n:'Toe Touch Crunch',c:'core',w:'Bodyweight',cue:'Legs straight up, reach hands to toes, lower slowly.'},
+  {n:'Plank Saw',c:'core',w:'Bodyweight',base:12,cue:'Elbow plank, rock forward and back on your toes.'},
+  // CARDIO
+  {n:'Jump Rope — Boxer Skip',c:'cardio',w:'Jump rope',needs:'rope',cue:'Shift weight foot to foot, a little bounce each turn.'},
+  {n:'Jump Rope — High Knees',c:'cardio',w:'Jump rope',needs:'rope',cue:'Drive knees up while you jump. Slow down if you trip.'},
+  {n:'Jump Rope — Front-Back Hops',c:'cardio',w:'Jump rope',needs:'rope',cue:'Hop a few inches forward then back each turn.'},
+  {n:'Bag — Jab, Jab, Cross',c:'cardio',w:'Punching bag',needs:'bag',cue:'Double jab, then a hard cross. Snap back to guard.'},
+  {n:'Bag — Uppercuts',c:'cardio',w:'Punching bag',needs:'bag',cue:'Bend knees, drive up through alternating uppercuts.'},
+  {n:'Bag — Slip & Counter',c:'cardio',w:'Punching bag',needs:'bag',cue:'Slip your head left or right, then fire a 1-2.'},
+  {n:'Bag — Combo Freestyle',c:'cardio',w:'Punching bag',needs:'bag',cue:'Mix any punches. Keep moving and breathing.'},
+  {n:'Butt Kicks',c:'cardio',w:'Bodyweight',cue:'Jog in place, heels to glutes, quick feet.'},
+  {n:'Lateral Shuffle',c:'cardio',w:'Bodyweight',cue:'Low stance, shuffle 3 steps left, 3 right, touch the floor.'},
+  {n:'Star Jumps',c:'cardio',w:'Bodyweight',base:12,cue:'Squat down, explode up into an X, land soft.'},
+  {n:'Plank Jacks',c:'cardio',w:'Bodyweight',cue:'High plank, jump feet wide and back together.'},
+  {n:'Squat Thrusts',c:'cardio',w:'Bodyweight',base:12,cue:'Hands down, jump feet back to plank, jump in, stand.'},
+  {n:'Seal Jacks',c:'cardio',w:'Bodyweight',cue:'Jumping jacks with arms clapping out wide in front.'},
+  {n:'Jumping Lunges',c:'cardio',w:'Bodyweight',base:12,cue:'Lunge, jump and switch legs in the air. Step-switch to modify.'},
+  {n:'Cross Jacks',c:'cardio',w:'Bodyweight',cue:'Jump and cross arms and legs, alternating which is in front.'},
+  {n:'Sprint in Place',c:'cardio',w:'Bodyweight',cue:'All-out fast feet and arms. Pure effort.'},
 ];
 /* ---- rep-mode data ---- */
 const HOLDS = {'Plank':30,'Hollow Hold':20,'Side Plank (switch halfway)':40,'Goblet Wall Sit':40};
 const PER_SIDE = new Set(['Reverse Lunge','Bulgarian Split Squat','Single-Leg RDL','Step-Ups','Single-Arm Floor Press','Single-Arm Row','Dumbbell Woodchop','Band Pallof Press','Banded Lateral Walk','Renegade Row']);
 const BASE_REPS = {lower:12,push:10,pull:12,arms:12,full:10,core:15,cardio:20};
 const REP_OVERRIDE = {'Push-Ups':10,'Pike Push-Ups':8,'Renegade Row':8,'Dumbbell Swing':15,'Russian Twist':20,'Mountain Climbers':20,'Bicycle Crunch':20,'Flutter Kicks':30,'Plank Shoulder Taps':20,'Bulgarian Split Squat':10,'Band Pull-Apart':15,'Burpees':10};
-LIB.forEach(e=>{ if(HOLDS[e.n]) e.hold=HOLDS[e.n]; if(PER_SIDE.has(e.n)) e.side=true; e.base = REP_OVERRIDE[e.n] || BASE_REPS[e.c]; });
+LIB.forEach(e=>{ if(HOLDS[e.n]) e.hold=HOLDS[e.n]; if(PER_SIDE.has(e.n)) e.side=true; else e.side=!!e.side; e.base = e.base || REP_OVERRIDE[e.n] || BASE_REPS[e.c]; });
 const REP_REST = {easy:{move:30, round:90}, std:{move:20, round:60}, hard:{move:15, round:45}};
 const REP_CAP = 8; // reps above base before we tell you to go heavier
 
@@ -647,7 +773,7 @@ function planLevel(p){
   return w<=1 ? 'std' : 'hard';
 }
 const repRest = () => (S.plan && S.plan.rest) || REP_REST[S.level];
-const sessionMins = (p, s) => s.cardioOnly ? 15 : (6 + p.rounds*6) + (s.cardio ? 15 : 0);
+const sessionMins = (p, s) => s.cardioOnly ? 15 : (6 + p.rounds*movesFor(s.focus)) + (s.cardio ? 15 : 0);
 const sessionLabel = (p, s) => s.cardioOnly ? 'Cardio + Abs (jump rope / bag intervals)'
   : `${FOCUS[s.focus].label} circuit · ${p.mode==='reps'?'reps':'timed'}${s.cardio?' + Cardio/Abs':''}`;
 const sessionList = s => s.cardioOnly ? ['cardio'] : s.cardio ? ['circuit','cardio'] : ['circuit'];
@@ -658,7 +784,7 @@ function weeklyDose(p){
     if(s.cardioOnly || s.cardio) cardio += 15;
     if(s.cardioOnly) return;
     const r = p.rounds;
-    FOCUS[s.focus].pattern.forEach(c=>{
+    patternFor(s.focus).forEach(c=>{
       if(c==='lower') sets.Legs += r; else if(c==='push') sets.Push += r; else if(c==='pull') sets.Pull += r;
       else if(c==='core') sets.Core += r;
       else if(c==='arms'){ sets.Push += r/2; sets.Pull += r/2; }
@@ -709,7 +835,12 @@ const LEVELS = {
   std: {label:'Standard',work:45, rest:15, kWork:45, kRest:15, desc:'45s work / 15s rest.'},
   hard:{label:'Push it', work:50, rest:10, kWork:50, kRest:10, desc:'50s work / 10s rest. Go up in band/DB weight when this feels easy.'},
 };
-const rounds = () => (S.plan && S.plan.rounds) || 4;
+const rounds = () => (S.plan ? S.plan.rounds : S.rounds) || 4;
+const nMoves = () => S.circuit ? S.circuit.ex.length : 6;
+const circMins = () => 6 + rounds()*nMoves();
+const movesFor = f => (S.saved && S.saved[f] && S.saved[f].length) || 6;
+const patternFor = f => (S.saved && S.saved[f]) ? S.saved[f].map(n=>byName(n)).filter(Boolean).map(e=>e.c) : FOCUS[f].pattern;
+const MIN_MOVES = 3, MAX_MOVES = 10;
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const ICAL_DAYS = ['SU','MO','TU','WE','TH','FR','SA'];
 
@@ -737,7 +868,13 @@ function nextFocus(){
   const order = ['full','upper','lower'];
   return last ? order[(order.indexOf(last.focus)+1)%3] : 'full';
 }
-function genCircuit(focus){
+function savedFor(focus){
+  const sv = S.saved && S.saved[focus];
+  return sv && sv.length && sv.every(n=>byName(n) && hasGear(byName(n))) ? [...sv] : null;
+}
+function markCustom(){ S.saved = S.saved || {}; S.saved[S.circuit.focus] = [...S.circuit.ex]; }
+function genCircuit(focus, fresh){
+  if(!fresh){ const sv = savedFor(focus); if(sv) return {focus, ex:sv}; }
   const used = new Set();
   const ex = FOCUS[focus].pattern.map(cat => {
     let pool = LIB.filter(e => e.c===cat && hasGear(e) && !used.has(e.n));
@@ -783,6 +920,92 @@ function ensurePlans(){
   save();
 }
 
+
+/* ================= EXERCISE PICKER ================= */
+const CAT_LABEL = {lower:'Legs', push:'Push', pull:'Pull', arms:'Arms', full:'Full body', core:'Core', cardio:'Cardio'};
+let PK = null; // {list:'c'|'k'|'browse', i, cat, q}
+function pkArr(){ return PK.list==='k' ? S.cardio : S.circuit.ex; }
+function openPicker(list, i){
+  const arr = list==='k' ? S.cardio : list==='c' ? S.circuit.ex : [], cur = i>=0 ? byName(arr[i]) : null;
+  PK = {list, i, cat: cur ? cur.c : (list==='k' ? 'cardio' : 'all'), q:''};
+  $('#pk-q').value = '';
+  $('#pick').classList.add('on');
+  renderPicker();
+  $('#pk-list').scrollTop = 0;
+}
+function closePicker(){ PK = null; $('#pick').classList.remove('on'); }
+function renderPicker(){
+  if(!PK) return;
+  const browse = PK.list==='browse', arr = browse ? [] : pkArr(), cur = PK.i>=0 ? byName(arr[PK.i]) : null;
+  $('#pk-title').textContent = browse ? `Exercise library` : cur ? 'Swap this move' : 'Add a move';
+  $('#pk-sub').textContent = browse ? `${LIB.filter(hasGear).length} moves for your gear. Tap one to add it to today's circuit.`
+    : cur ? `Replacing ${PK.list==='c' ? 'move' : 'interval'} ${PK.i+1}: ${cur.n}` : `Adds move ${arr.length+1} to every round`;
+  let act = '';
+  if(cur){
+    act += `<button class="chip" data-pka="rand">${ICO('shuffle')} Surprise me</button>`;
+    if(PK.list==='c'){
+      if(PK.i>0) act += `<button class="chip" data-pka="up">${ICO('up')} Earlier</button>`;
+      if(PK.i<arr.length-1) act += `<button class="chip" data-pka="down" aria-label="Later"><span style="display:inline-block;transform:rotate(180deg)">${ICO('up')}</span> Later</button>`;
+      if(arr.length>MIN_MOVES) act += `<button class="chip" data-pka="del" style="color:#ff8080">${ICO('trash')} Remove</button>`;
+    }
+  }
+  $('#pk-actions').innerHTML = act; $('#pk-actions').style.display = act ? '' : 'none';
+  const cats = PK.list==='k' ? ['cardio','core'] : ['all', ...Object.keys(CAT_LABEL)];
+  $('#pk-cats').innerHTML = cats.map(c=>`<button class="chip ${PK.cat===c?'on':''}" data-pkc="${c}">${c==='all'?'All':CAT_LABEL[c]}</button>`).join('');
+  const q = PK.q.trim().toLowerCase();
+  const list = LIB.filter(e => hasGear(e)
+    && (PK.list==='k' ? (e.c==='cardio'||e.c==='core') : true)
+    && (q ? (e.n+' '+e.w+' '+CAT_LABEL[e.c]).toLowerCase().includes(q) : (PK.cat==='all' || e.c===PK.cat)));
+  const inUse = new Set(PK.list==='c' || browse ? S.circuit.ex : []);
+  $('#pk-list').innerHTML = list.length ? list.map(e=>{
+    const used = inUse.has(e.n) || (cur && e.n===cur.n);
+    const tagCls = e.c==='cardio'?'cardio':e.c==='core'?'core':'';
+    return `<button class="pk-item ${used?'cur':''}" data-pkn="${esc(e.n)}" ${used?'aria-disabled="true"':''}>
+      <div class="name">${esc(e.n)}${used?' <span class="muted small">· in workout</span>':''}</div>
+      <span class="tag ${tagCls}">${esc(e.w)}</span><span class="tag">${CAT_LABEL[e.c]}</span><span class="tag">${e.hold?e.hold+'s hold':e.base+' reps'+(e.side?' / side':'')}</span>
+      <div class="muted small">${esc(e.cue)}</div></button>`;
+  }).join('') : `<p class="muted" style="text-align:center;margin-top:24px">No moves match. Some need gear you've turned off in Gear.</p>`;
+}
+function pickerChoose(n){
+  const browse = PK.list==='browse';
+  if(PK.list==='k'){ S.cardio[PK.i] = n; }
+  else {
+    if(S.circuit.ex.includes(n)) return;
+    if(PK.i>=0) S.circuit.ex[PK.i] = n;
+    else { if(S.circuit.ex.length>=MAX_MOVES){ alert(`Circuits max out at ${MAX_MOVES} moves.`); return; }
+      const core = S.circuit.ex.length && byName(S.circuit.ex[S.circuit.ex.length-1]).c==='core';
+      // keep a closing core move last
+      if(core && byName(n).c!=='core') S.circuit.ex.splice(S.circuit.ex.length-1, 0, n); else S.circuit.ex.push(n); }
+    markCustom();
+  }
+  save(); closePicker(); renderToday();
+  if(browse) toastMsg(`Added ${n} to today's circuit`);
+}
+function toastMsg(t){
+  let el = $('#toast'); if(!el){ el = document.createElement('div'); el.id='toast';
+    el.style.cssText='position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:80;font-size:14px;max-width:90vw;text-align:center';
+    document.body.appendChild(el); }
+  el.textContent = t; el.style.display='block'; clearTimeout(el._t); el._t = setTimeout(()=>el.style.display='none', 2200);
+}
+document.getElementById('pick').addEventListener('click', e=>{
+  if(e.target.id==='pick' || e.target.closest('#pk-close')) return closePicker();
+  const c = e.target.closest('[data-pkc]'); if(c){ PK.cat = c.dataset.pkc; PK.q=''; $('#pk-q').value=''; renderPicker(); $('#pk-list').scrollTop=0; return; }
+  const it = e.target.closest('[data-pkn]'); if(it){ if(it.getAttribute('aria-disabled')) return; return pickerChoose(it.dataset.pkn); }
+  const a = e.target.closest('[data-pka]'); if(!a) return;
+  const arr = pkArr(), i = PK.i, cur = byName(arr[i]);
+  if(a.dataset.pka==='rand'){
+    const pool = LIB.filter(x=>x.c===cur.c && hasGear(x) && x.n!==cur.n && (PK.list==='k' ? (x.n!==arr[i-1] && x.n!==arr[i+1]) : !arr.includes(x.n)));
+    if(!pool.length) return;
+    arr[i] = rand(pool).n;
+  }
+  else if(a.dataset.pka==='up'){ [arr[i-1],arr[i]] = [arr[i],arr[i-1]]; }
+  else if(a.dataset.pka==='down'){ [arr[i+1],arr[i]] = [arr[i],arr[i+1]]; }
+  else if(a.dataset.pka==='del'){ arr.splice(i,1); }
+  if(PK.list==='c') markCustom();
+  save(); closePicker(); renderToday();
+});
+$('#pk-q').addEventListener('input', e=>{ PK.q = e.target.value; renderPicker(); });
+
 /* ================= RENDER: TODAY ================= */
 const ICO = n => `<svg class="ico" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function exRow(e, i, swapAttr, extra){
@@ -818,13 +1041,14 @@ function renderToday(){
   const planned = S.days.includes(dow);
   let cls='calm', msg;
   if(doneToday){ cls='done'; msg='<b>Done for today.</b> That\'s how it\'s built.'; }
-  else if(planned){ cls=''; msg=`<b>Today is a workout day.</b> ${wk>=goal?'You already hit your goal — bonus round!':`Just press start. ${S.plan ? sessionMins(S.plan, planSession().s) : 6+rounds()*6} minutes. Go.`}`; }
+  else if(planned){ cls=''; msg=`<b>Today is a workout day.</b> ${wk>=goal?'You already hit your goal — bonus round!':`Just press start. ${S.plan ? sessionMins(S.plan, planSession().s) : circMins()} minutes. Go.`}`; }
   else { msg = wk>=goal ? '<b>Rest day.</b> You hit your goal this week.' : `<b>Not a scheduled day</b> — but ${goal-wk} to go this week. A bonus session counts!`; }
   const ps = planSession();
   const planHtml = ps ? `<div class="plan-line">${ICO('clip')} <b>Week ${ps.week}</b> · Session ${ps.idx+1} of ${S.plan.sessions.length}: <b>${sessionLabel(S.plan, ps.s)}</b> · ${sessionMins(S.plan, ps.s)} min
       <button class="block" id="plan-go" style="margin-top:10px;background:#fff;color:#111;font-weight:700">${ICO('play')} Start today's plan session</button></div>`
     : `<div class="plan-line"><button class="block" id="plan-quiz" style="background:rgba(255,255,255,.15);color:#fff">${ICO('compass')} Get a personal plan (4 quick questions)</button></div>`;
-  $('#c-title').textContent = `${6+rounds()*6}-min Circuit`;
+  $('#c-title').textContent = `${circMins()}-min Circuit`;
+  $('#both-start').innerHTML = `${ICO('flame')} Do both back-to-back (${circMins()+15} min)`;
   $('#status').innerHTML = `<div class="banner ${cls}">${msg}${planHtml}
     <div class="stats"><div class="stat"><b>${wk}/${goal}</b><span>this week</span></div>
     <div class="stat"><b>${streak()}</b><span>week streak</span></div>
@@ -834,17 +1058,22 @@ function renderToday(){
   const L = LEVELS[S.level];
   const reps = S.mode==='reps', R = repRest();
   $('#mode-chips').innerHTML = `<button class="chip ${!reps?'on':''}" data-mode="timed"><svg class="ico" aria-hidden="true"><use href="#i-timer"/></svg> Timed</button><button class="chip ${reps?'on':''}" data-mode="reps"><svg class="ico" aria-hidden="true"><use href="#i-hash"/></svg> Reps</button>`;
-  $('#focus-chips').innerHTML = Object.entries(FOCUS).map(([k,f]) => `<button class="chip ${S.focus===k?'on':''}" data-focus="${k}">${f.label}</button>`).join('');
+  $('#focus-chips').innerHTML = Object.entries(FOCUS).map(([k,f]) => `<button class="chip ${S.focus===k?'on':''}" data-focus="${k}">${f.label}${savedFor(k)?' '+ICO('edit'):''}</button>`).join('');
+  $('#round-chips').innerHTML = `<span class="chip lbl">Rounds</span>` + [2,3,4,5].map(r=>`<button class="chip ${rounds()===r?'on':''}" data-rounds="${r}">${r}</button>`).join('');
+  $('#c-add').disabled = nMoves() >= MAX_MOVES;
   $('#c-meta').textContent = reps ? `${FOCUS[S.focus].label} · ${rounds()} rounds · reps · ${R.move}s rest between moves`
                                   : `${FOCUS[S.focus].label} · ${rounds()} rounds · ${L.work}s on / ${L.rest}s off`;
+  if(savedFor(S.focus)) $('#c-meta').textContent += ' · your picks';
   $('#c-list').innerHTML = S.circuit.ex.map((n,i)=>{
     const e = byName(n);
     const extra = reps ? `<span class="tag reps">${repLabel(e)}</span>${goHeavier(e)?'<span class="tag core"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg> go heavier</span>':''}` : '';
     return exRow(e, i+1, `data-swap="${i}"`, extra);
   }).join('');
   $('#c-format').innerHTML = reps
-    ? `<b>Format:</b> 3-min warm-up → ${rounds()} rounds: do the reps, tap <b>Done</b>, ${R.move}s rest (${R.round}s between rounds) → 3-min stretch ≈ <b>${6+rounds()*6} min</b>. Hit every rep in all ${rounds()} rounds and the target goes up next time.`
-    : `<b>Format:</b> 3-min warm-up → ${rounds()} rounds of these 6 moves (6 min per round) → 3-min stretch = <b>${6+rounds()*6} min</b>.`;
+    ? `<b>Format:</b> 3-min warm-up → ${rounds()} rounds: do the reps, tap <b>Done</b>, ${R.move}s rest (${R.round}s between rounds) → 3-min stretch ≈ <b>${circMins()} min</b>. Hit every rep in all ${rounds()} rounds and the target goes up next time.`
+    : `<b>Format:</b> 3-min warm-up → ${rounds()} rounds of these ${nMoves()} moves (${nMoves()} min per round) → 3-min stretch = <b>${circMins()} min</b>.`;
+  if(savedFor(S.focus)) $('#c-format').innerHTML += ` Your picks are saved for ${FOCUS[S.focus].label} days. Tap <b>New</b> for a random workout.`;
+  else $('#c-format').innerHTML += ` Tap ${ICO('swap')} on any move to pick your own.`;
 
   // cardio
   $('#k-meta').textContent = `15 × 1-min intervals · ${L.kWork}s on / ${L.kRest}s off · alternating cardio & abs`;
@@ -858,10 +1087,10 @@ function circuitSteps(){
   const reps = S.mode==='reps', R = repRest();
   for(let r=1;r<=rounds();r++){
     S.circuit.ex.forEach((n,i)=>{
-      const e = byName(n), label = `Round ${r}/${rounds()} · Move ${i+1}/6`;
+      const e = byName(n), label = `Round ${r}/${rounds()} · Move ${i+1}/${S.circuit.ex.length}`;
       if(reps && !e.hold) st.push({n:e.n, w:e.w, cue:e.cue, kind:'reps', target:target(e), side:e.side, round:r, label});
       else st.push({n:e.n, w:e.w, cue:e.cue, dur: reps ? e.hold : L.work, kind:'work', label});
-      const lastOfRound = i===5;
+      const lastOfRound = i===S.circuit.ex.length-1;
       if(!(r===rounds() && lastOfRound)) st.push({n: lastOfRound?`Round ${r} done — sip water`:'Rest',
         dur: reps ? (lastOfRound ? R.round : R.move) : L.rest, kind:'rest', label:`Round ${r}/${rounds()}`});
     });
@@ -1230,11 +1459,20 @@ function renderGear(){
 let Q = null; // quiz in progress: {step, a:{}, result}
 function planCard(p, preview){
   const d = weeklyDose(p), days = PLAN_DAYS[p.days];
-  const sched = p.sessions.map((s,i)=>`<div class="sched"><div class="d">${DAYS[days[i]]}</div><div style="flex:1">${sessionLabel(p,s)}</div><div class="muted small">${sessionMins(p,s)}m</div></div>`).join('');
+  const sval = s => s.cardioOnly ? 'cardio' : s.focus + (s.cardio ? '+' : '');
+  const sopts = s => [['full','Full Body'],['upper','Upper'],['lower','Lower'],['full+','Full Body + Cardio/Abs'],['upper+','Upper + Cardio/Abs'],['lower+','Lower + Cardio/Abs'],['cardio','Cardio + Abs only']]
+    .map(([v,l])=>`<option value="${v}" ${sval(s)===v?'selected':''}>${l}</option>`).join('');
+  const sched = p.sessions.map((s,i)=>`<div class="sched"><div class="d">${DAYS[days[i]]}</div><div style="flex:1"><select data-psess="${i}" aria-label="${DAYS[days[i]]} session">${sopts(s)}</select></div><div class="muted small">${sessionMins(p,s)}m</div></div>`).join('');
+  const custom = `<h3>Customize</h3>
+    <div class="chips"><span class="chip lbl">Rounds</span>${[2,3,4,5].map(r=>`<button class="chip ${p.rounds===r?'on':''}" data-prounds="${r}">${r}</button>`).join('')}</div>
+    <div class="chips" style="margin-top:8px"><span class="chip lbl">Style</span><button class="chip ${p.mode==='reps'?'on':''}" data-pmode="reps">${ICO('hash')} Reps</button><button class="chip ${p.mode==='timed'?'on':''}" data-pmode="timed">${ICO('timer')} Timed</button></div>
+    <p class="muted small" style="margin-top:10px">Change any day above with its dropdown. To choose your own exercises, tap ${ICO('swap')} on a move in the Workout tab, or use <b>Add a move</b>. Your picks are saved for that day type (Full Body, Upper or Lower) and used every time it comes up.</p>
+    ${preview?'':`<button class="block" id="plan-edit-ex">${ICO('edit')} Edit exercises</button>`}`;
   const lvl = LEVELS[planLevel(p)].label;
   return `<div class="card">
     <div class="row between"><div><h2>${GOAL_LABEL[p.goal]}</h2><div class="muted small">${p.days} days/week · ${preview?'Starts this week':'Week '+planWeek(p)} · Level: ${lvl}</div></div><div style="font-size:30px;color:var(--accent)">${ICO({muscle:'dumbbell',strength:'bolt',lean:'flame',habit:'check'}[p.goal])}</div></div>
     <h3>Your week</h3>${sched}
+    ${custom}
     <h3>Weekly dose</h3>
     <div class="dose"><div><b>${d.sets.Legs}</b><span>leg sets</span></div><div><b>${d.sets.Push}</b><span>push sets</span></div><div><b>${d.sets.Pull}</b><span>pull sets</span></div><div><b>${d.total}</b><span>active min</span></div></div>
     <h3>Why it's built this way</h3><ul class="why" style="padding-left:18px;margin:0">${planReasons(p).map(r=>`<li>${r}</li>`).join('')}</ul>
@@ -1294,6 +1532,24 @@ document.addEventListener('click', e=>{
   else if(t.id==='plan-stop'){ if(!confirm('Stop following this plan? Your history stays.')) return; S.plan = null; save(); }
   else if(t.id==='plan-go' || t.id==='plan-go2'){ startPlanSession(); return; }
   renderPlan(); window.scrollTo(0,0);
+});
+
+function curPlan(){ return (Q && Q.result) || S.plan; }
+function planChanged(){ const p = curPlan(); if(p===S.plan){ save(); renderAll(); } else renderPlan(); }
+document.addEventListener('change', e=>{
+  const t = e.target.closest('[data-psess]'); if(!t) return;
+  const p = curPlan(), v = t.value, i = +t.dataset.psess;
+  p.sessions[i] = v==='cardio' ? {cardioOnly:true} : {focus:v.replace('+',''), cardio:v.endsWith('+')};
+  if(p===S.plan) S.planApplied = null;
+  planChanged();
+});
+document.addEventListener('click', e=>{
+  const t = e.target.closest('[data-prounds],[data-pmode],#plan-edit-ex'); if(!t) return;
+  if(t.id==='plan-edit-ex'){ show('today'); return; }
+  const p = curPlan();
+  if(t.dataset.prounds) p.rounds = +t.dataset.prounds;
+  else { p.mode = t.dataset.pmode; if(p===S.plan) S.mode = p.mode; }
+  planChanged();
 });
 
 /* ================= QUIT ZYN ================= */
@@ -1758,6 +2014,7 @@ $('#g-stage').addEventListener('pointerup', e=>{
   snakeTurn(Math.abs(dx) > Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up'));
 });
 document.addEventListener('keydown', e=>{
+  if(PK && e.key==='Escape') return closePicker();
   if(!G) return;
   const k = {ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right'}[e.key];
   if(e.key===' ' || k){ e.preventDefault(); if(G.state!=='play') gStart();
@@ -1774,26 +2031,25 @@ function show(v){
 }
 document.querySelector('nav').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) show(b.dataset.v); });
 document.addEventListener('click', e=>{
-  const t = e.target.closest('[data-mode],[data-focus],[data-swap],[data-kswap],[data-day],[data-lvl]'); if(!t) return;
+  const t = e.target.closest('[data-mode],[data-focus],[data-swap],[data-kswap],[data-day],[data-lvl],[data-rounds]'); if(!t) return;
   if(t.dataset.mode){ S.mode=t.dataset.mode; }
   else if(t.dataset.focus){ S.focus=t.dataset.focus; S.circuit=genCircuit(S.focus); }
-  else if(t.dataset.swap!==undefined){
-    const i=+t.dataset.swap, cur=byName(S.circuit.ex[i]);
-    const pool=LIB.filter(e=>e.c===cur.c && hasGear(e) && !S.circuit.ex.includes(e.n));
-    if(pool.length) S.circuit.ex[i]=rand(pool).n;
-  }
-  else if(t.dataset.kswap!==undefined){
-    const i=+t.dataset.kswap, cur=byName(S.cardio[i]);
-    const pool=LIB.filter(e=>e.c===cur.c && hasGear(e) && e.n!==cur.n && e.n!==S.cardio[i-1] && e.n!==S.cardio[i+1]);
-    if(pool.length) S.cardio[i]=rand(pool).n;
-  }
+  else if(t.dataset.swap!==undefined){ openPicker('c', +t.dataset.swap); return; }
+  else if(t.dataset.kswap!==undefined){ openPicker('k', +t.dataset.kswap); return; }
+  else if(t.dataset.rounds){ if(S.plan) S.plan.rounds = +t.dataset.rounds; else S.rounds = +t.dataset.rounds; }
   else if(t.dataset.day!==undefined){
     const d=+t.dataset.day; S.days = S.days.includes(d) ? S.days.filter(x=>x!==d) : [...S.days,d];
   }
   else if(t.dataset.lvl){ S.level=t.dataset.lvl; }
   save(); renderAll();
 });
-$('#c-shuffle').onclick = ()=>{ S.circuit=genCircuit(S.focus); save(); renderToday(); };
+$('#c-shuffle').onclick = ()=>{
+  if(savedFor(S.focus) && !confirm(`Replace your saved ${FOCUS[S.focus].label} picks with a random workout?`)) return;
+  if(S.saved) delete S.saved[S.focus];
+  S.circuit=genCircuit(S.focus, true); save(); renderToday();
+};
+$('#c-add').onclick = ()=>openPicker('c', -1);
+$('#c-lib').onclick = ()=>openPicker('browse', -1);
 $('#k-shuffle').onclick = ()=>{ S.cardio=genCardio(); save(); renderToday(); };
 $('#c-start').onclick = ()=>startWorkout(['circuit']);
 $('#k-start').onclick = ()=>startWorkout(['cardio']);
@@ -1841,7 +2097,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '13 · Cigs';
+const APP_VERSION = '14 · Custom';
 
 /* ---- Backup: export / import everything (settings, history, plan, quit, photos) ---- */
 const blobToDataURL = b => new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); });
