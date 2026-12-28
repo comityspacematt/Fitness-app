@@ -83,6 +83,15 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 .dot.today{box-shadow:0 0 0 2px var(--text)}
 .log-item{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
 .log-item:first-child{border-top:0}
+.log-item[data-entry]{cursor:pointer}
+.log-item[data-entry]:active{background:var(--card2)}
+.log-item .chev{color:var(--muted);font-size:20px;line-height:1;margin-left:6px}
+.wx{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.wx:first-of-type{border-top:0}
+.wx .num{min-width:26px;height:26px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:13px;color:var(--muted)}
+.wx .rr{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.wx .rr span{background:var(--card2);border-radius:8px;padding:2px 8px;font-size:13px}
+.wx .rr span.hit{color:var(--good)}
 #pick{position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
 #pick.on{display:flex}
 .pk-sheet{background:var(--card);width:100%;max-width:560px;height:88vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;padding:16px 16px calc(12px + env(safe-area-inset-bottom))}
@@ -1336,10 +1345,10 @@ function renderLog(){
   const names = LOG_NAMES;
   $('#history').innerHTML = S.log.length ? [...S.log].reverse().slice(0,40).map(l=>{
     const d = new Date(l.date+'T12:00');
-    const sets = l.sets ? `<details><summary>Reps</summary>${Object.entries(l.sets).map(([n,a])=>`<div class="small">${esc(n)}: <b>${a.filter(x=>x!=null).join(' · ')}</b></div>`).join('')}</details>` : '';
-    return `<div class="log-item"><div><b>${names[l.type]||l.type}</b>${l.focus&&l.type!=='cardio'?` <span class="muted small">· ${FOCUS[l.focus].label}${l.mode==='reps'?' · reps':''}</span>`:''}
+    const sets = '';
+    return `<div class="log-item" data-entry="${l.ts}" role="button" tabindex="0" aria-label="See this workout"><div><b>${names[l.type]||l.type}</b>${l.focus&&l.type!=='cardio'?` <span class="muted small">· ${FOCUS[l.focus].label}${l.mode==='reps'?' · reps':''}</span>`:''}
       <div class="muted small">${d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</div>${l.garmin?`<button class="g-tag" data-garmin="${l.ts}">${ICO('heart')} ${l.garmin.avgHr?l.garmin.avgHr+' bpm avg · ':''}${l.garmin.kcal!=null?l.garmin.kcal+' cal':''}${l.type==='garmin'&&l.garmin.name?' · '+esc(l.garmin.name):''} ›</button>`:''}${sets}</div>
-      <div class="row" style="align-items:flex-start"><div class="muted">${l.mins} min</div>
+      <div class="row" style="align-items:flex-start"><div class="muted">${l.mins} min</div><span class="chev" aria-hidden="true">›</span>
         ${l.photo ? `<button class="log-ph" data-view="${l.photo}" aria-label="View photo"><img class="log-thumb" data-pid="${l.photo}" alt=""></button>`
                   : `<button class="log-ph" data-addphoto="${l.ts}" aria-label="Add a photo to this workout" style="display:grid;place-items:center;color:var(--muted)">${ICO('camera')}</button>`}</div></div>`;
   }).join('') : '<p class="muted">No workouts yet. Your first one is the hardest — go get it.</p>';
@@ -2150,7 +2159,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '17 · Garmin import';
+const APP_VERSION = '18 · Workout details';
 
 
 
@@ -2364,6 +2373,63 @@ function openGarmin(ts){
 $('#g-import').onclick = () => $('#g-in').click();
 $('#g-in').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if(f) importGarmin(f); });
 document.addEventListener('click', e => { const t = e.target.closest('[data-garmin]'); if(t) openGarmin(t.dataset.garmin); });
+
+
+/* ---- History → workout detail ---- */
+async function openEntry(ts){
+  const l = S.log.find(x => x.ts === +ts); if(!l) return;
+  const d = new Date(l.date+'T12:00'), hasC = /circuit/.test(l.type), hasK = /cardio/.test(l.type);
+  const title = l.type==='garmin' ? (l.garmin && l.garmin.name ? l.garmin.name : 'Watch workout') : (LOG_NAMES[l.type]||l.type);
+  const sub = [d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}),
+               l.ts ? new Date(l.type==='garmin'&&l.garmin ? l.garmin.start : l.ts).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}) : ''].filter(Boolean).join(' · ');
+  const rounds = l.rounds || (l.sets ? Math.max(0, ...Object.values(l.sets).map(a=>a.length)) : null);
+  const stats = [[`${l.mins} min`,'duration']];
+  if(hasC && l.focus) stats.push([FOCUS[l.focus].label, l.mode==='reps' ? 'reps workout' : 'timed workout']);
+  if(hasC && rounds) stats.push([rounds, 'rounds']);
+  if(l.garmin && l.garmin.avgHr) stats.push([`${l.garmin.avgHr} bpm`,'avg heart rate']);
+  else stats.push([l.complete===false ? 'Partial' : 'Complete', 'status']);
+  // circuit moves: saved list (v16+), else names from rep sets
+  let moves = l.ex ? [...l.ex] : l.sets ? Object.keys(l.sets) : [];
+  const mvHtml = moves.map((n,i) => {
+    const e = byName(n), got = l.sets && l.sets[n] ? l.sets[n] : null;
+    const rr = got ? `<div class="rr">${got.map((x,r)=>`<span class="${x!=null?'hit':''}">R${r+1}: ${x==null?'–':x}</span>`).join('')}</div>` : '';
+    const what = e ? (e.hold && l.mode==='reps' ? `${e.hold}s hold` : l.mode==='reps' ? '' : 'timed') : '';
+    return `<div class="wx"><div class="num">${i+1}</div><div style="flex:1"><b>${esc(n)}</b>
+      <div>${e?`<span class="tag ${e.c==='core'?'core':''}">${esc(e.w)}</span>`:''}${what?`<span class="muted small">${what}${e&&e.side?' · each side':''}</span>`:''}${!what&&e&&e.side&&got?'<span class="muted small">reps each side</span>':''}</div>${rr}</div></div>`;
+  }).join('');
+  const kHtml = (l.kEx||[]).map((n,i) => { const e = byName(n);
+    return `<div class="wx"><div class="num">${i+1}</div><div style="flex:1"><b>${esc(n)}</b><div>${e?`<span class="tag ${e.c==='cardio'?'cardio':'core'}">${e.c==='cardio'?'Cardio':'Abs'}</span>`:''}</div></div></div>`; }).join('');
+  const photo = l.photo ? await pUrl(l.photo) : null;
+  $('#ins-body').innerHTML = `
+  <div class="ins-hero">
+    <div class="small" style="opacity:.9;text-transform:uppercase;letter-spacing:.08em;font-weight:700">Workout</div>
+    <div style="font-size:26px;font-weight:800;margin-top:6px">${esc(title)}</div>
+    <div style="opacity:.95">${sub}</div>
+    <div class="ins-grid">${stats.map(([v,k])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+  </div>
+  ${photo ? `<img src="${photo}" alt="Your photo from this workout" data-view="${l.photo}" style="width:100%;max-height:50vh;object-fit:cover;border-radius:16px;margin-top:14px;cursor:pointer">` : ''}
+  ${hasC ? `<div class="card"><h2>Circuit${rounds?` · ${rounds} rounds`:''}</h2>
+    ${mvHtml || `<p class="muted">The move list wasn't saved for this workout. Workouts from version 16 on save every move.</p>`}
+    ${l.sets && !l.ex ? `<p class="muted small" style="margin-top:8px">Only the rep-counted moves were saved for this workout.</p>` : ''}</div>` : ''}
+  ${hasK ? `<div class="card"><h2>Cardio + Abs · 15 intervals</h2>
+    ${kHtml || `<p class="muted">The interval list wasn't saved for this workout. Workouts from version 16 on save every move.</p>`}</div>` : ''}
+  ${l.type==='manual' ? `<div class="card"><p class="muted" style="margin:0">Logged by hand: ${l.mins} minutes on your own.</p></div>` : ''}
+  ${l.garmin ? `<button class="block" data-garmin="${l.ts}" style="margin-top:14px">${ICO('watch')} Watch data: ${l.garmin.avgHr?l.garmin.avgHr+' bpm avg · ':''}${l.garmin.kcal!=null?l.garmin.kcal+' cal':''} ›</button>` : ''}
+  ${!l.photo ? `<button class="block ghost" data-addphoto="${l.ts}" style="margin-top:10px">${ICO('camera')} Add a photo</button>` : ''}
+  <button class="block ghost" id="e-del" style="margin-top:10px;color:#ff8080">${ICO('trash')} Delete this workout</button>`;
+  $('#ins').classList.add('on'); $('#ins').scrollTop = 0;
+  $('#e-del').onclick = () => {
+    if(!confirm('Delete this workout from your history?')) return;
+    S.log = S.log.filter(x => x !== l); if(l.photo) pDel && pDel(l.photo);
+    save(); $('#ins').classList.remove('on'); renderAll();
+  };
+}
+document.addEventListener('click', e => {
+  const row = e.target.closest('.log-item[data-entry]'); if(!row) return;
+  if(e.target.closest('button,a,details,summary,input')) return; // photo / watch buttons keep their own actions
+  openEntry(row.dataset.entry);
+});
+document.addEventListener('keydown', e => { if((e.key==='Enter'||e.key===' ') && e.target.matches && e.target.matches('.log-item[data-entry]')){ e.preventDefault(); openEntry(e.target.dataset.entry); } });
 
 /* ================= INSIGHTS (Progress → Your body report) ================= */
 const MUSCLES = [['Legs','Legs & glutes'],['Push','Chest & shoulders'],['Pull','Back'],['Arms','Arms'],['Core','Core']];
