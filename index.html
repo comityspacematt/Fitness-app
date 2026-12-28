@@ -854,6 +854,7 @@ const DEFAULTS = {
 let S;
 try{ S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('wn') || '{}')); }catch(e){ S = {...DEFAULTS}; }
 function save(){ try{ localStorage.setItem('wn', JSON.stringify(S)); }catch(e){} syncSW(); }
+if(S.plan && S.mode && S.plan.mode !== S.mode) S.plan.mode = S.mode; // the card's Timed/Reps choice wins
 
 const $ = s => document.querySelector(s);
 const rand = a => a[Math.floor(Math.random()*a.length)];
@@ -1509,7 +1510,7 @@ function renderPlan(){
 }
 function startPlanSession(){
   const ps = planSession(); if(!ps) return;
-  if(!ps.s.cardioOnly){ S.focus = ps.s.focus; S.mode = S.plan.mode; ensurePlans(); }
+  if(!ps.s.cardioOnly){ S.focus = ps.s.focus; ensurePlans(); }
   startWorkout(sessionList(ps.s));
 }
 document.addEventListener('click', e=>{
@@ -2032,7 +2033,7 @@ function show(v){
 document.querySelector('nav').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) show(b.dataset.v); });
 document.addEventListener('click', e=>{
   const t = e.target.closest('[data-mode],[data-focus],[data-swap],[data-kswap],[data-day],[data-lvl],[data-rounds]'); if(!t) return;
-  if(t.dataset.mode){ S.mode=t.dataset.mode; }
+  if(t.dataset.mode){ S.mode=t.dataset.mode; if(S.plan) S.plan.mode = S.mode; }
   else if(t.dataset.focus){ S.focus=t.dataset.focus; S.circuit=genCircuit(S.focus); }
   else if(t.dataset.swap!==undefined){ openPicker('c', +t.dataset.swap); return; }
   else if(t.dataset.kswap!==undefined){ openPicker('k', +t.dataset.kswap); return; }
@@ -2097,7 +2098,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '14 · Custom';
+const APP_VERSION = '15 · Timed fix';
 
 /* ---- Backup: export / import everything (settings, history, plan, quit, photos) ---- */
 const blobToDataURL = b => new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); });
