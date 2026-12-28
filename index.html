@@ -176,6 +176,14 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 .ben .track{height:6px;border-radius:4px;background:var(--card2);margin-top:6px;overflow:hidden}
 .ben .track i{display:block;height:100%;background:var(--accent)}
 .wk-chart svg{width:100%;height:auto;display:block}
+.g-tag{display:inline-flex;gap:4px;align-items:center;margin-top:6px;padding:3px 10px;font-size:12px;border-radius:999px;background:rgba(255,77,109,.14);color:#ff7a93}
+.g-tag .ico{width:13px;height:13px}
+.hr-chart{position:relative}
+.hr-chart svg{width:100%;height:auto;display:block;touch-action:pan-y}
+.hr-tip{position:absolute;top:0;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;pointer-events:none;white-space:nowrap;display:none}
+.zone{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:14px}
+.zone .zb{flex:1;height:10px;border-radius:6px;background:var(--card2);overflow:hidden}
+.zone .zb i{display:block;height:100%;border-radius:0 4px 4px 0}
 .ins-open{width:100%;text-align:left;display:block;background:linear-gradient(135deg,#232a36,#1b1f27);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-top:14px}
 
 .q-hero{background:linear-gradient(135deg,#1d6b52,#134a3a);border-radius:var(--r);padding:18px;color:#fff}
@@ -272,6 +280,8 @@ h2 .ico{margin-right:6px;color:var(--accent)}
     <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+    <symbol id="i-watch" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 6l1-4h4l1 4M9 18l1 4h4l1-4M12 10v2l1.5 1.5"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
@@ -371,6 +381,8 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   <div class="card"><div class="row between"><h2>Progress photos</h2><span class="muted small" id="ph-count"></span></div>
     <div class="ph-grid" id="gallery" style="margin-top:10px"></div></div>
   <div class="card"><h2>History</h2><div id="history" style="margin-top:8px"></div></div>
+  <button class="block" id="g-import" style="margin-top:4px"><svg class="ico" aria-hidden="true"><use href="#i-watch"/></svg> Import from Garmin</button>
+  <p class="muted small" style="text-align:center;margin:6px 0 10px">On connect.garmin.com open the activity, tap the gear icon, then <b>Export Original</b>. Pick that .zip (or .fit) here.</p>
   <button class="block ghost" id="manual-log">+ Log a workout I did on my own</button>
 </section>
 
@@ -539,6 +551,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
 </div>
 
 <input type="file" id="photo-in" accept="image/*" hidden>
+<input type="file" id="g-in" accept=".fit,.zip,application/zip,application/octet-stream" hidden>
 <div id="pv" role="dialog" aria-modal="true" aria-label="Workout photo">
   <img id="pv-img" alt="">
   <div class="row between" style="width:100%;max-width:480px;margin-top:12px">
@@ -1305,6 +1318,7 @@ function streak(){
   while(weekCount(d) >= goal){ n++; d.setDate(d.getDate()-7); }
   return n;
 }
+const LOG_NAMES = {circuit:'Circuit', cardio:'Cardio + Abs', 'circuit+cardio':'Circuit + Cardio/Abs', manual:'Own workout', garmin:'Watch workout'};
 function renderLog(){
   const ws = weekStart(new Date()); const tk = dkey();
   const dates = new Set(S.log.map(l=>l.date));
@@ -1319,12 +1333,12 @@ function renderLog(){
   $('#s-total').textContent = S.log.length;
   $('#s-min').textContent = S.log.reduce((a,l)=>a+(l.mins||0),0);
   $('#s-streak').textContent = streak();
-  const names = {circuit:'Circuit', cardio:'Cardio + Abs', 'circuit+cardio':'Circuit + Cardio/Abs', manual:'Own workout'};
+  const names = LOG_NAMES;
   $('#history').innerHTML = S.log.length ? [...S.log].reverse().slice(0,40).map(l=>{
     const d = new Date(l.date+'T12:00');
     const sets = l.sets ? `<details><summary>Reps</summary>${Object.entries(l.sets).map(([n,a])=>`<div class="small">${esc(n)}: <b>${a.filter(x=>x!=null).join(' · ')}</b></div>`).join('')}</details>` : '';
     return `<div class="log-item"><div><b>${names[l.type]||l.type}</b>${l.focus&&l.type!=='cardio'?` <span class="muted small">· ${FOCUS[l.focus].label}${l.mode==='reps'?' · reps':''}</span>`:''}
-      <div class="muted small">${d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</div>${sets}</div>
+      <div class="muted small">${d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</div>${l.garmin?`<button class="g-tag" data-garmin="${l.ts}">${ICO('heart')} ${l.garmin.avgHr?l.garmin.avgHr+' bpm avg · ':''}${l.garmin.kcal!=null?l.garmin.kcal+' cal':''}${l.type==='garmin'&&l.garmin.name?' · '+esc(l.garmin.name):''} ›</button>`:''}${sets}</div>
       <div class="row" style="align-items:flex-start"><div class="muted">${l.mins} min</div>
         ${l.photo ? `<button class="log-ph" data-view="${l.photo}" aria-label="View photo"><img class="log-thumb" data-pid="${l.photo}" alt=""></button>`
                   : `<button class="log-ph" data-addphoto="${l.ts}" aria-label="Add a photo to this workout" style="display:grid;place-items:center;color:var(--muted)">${ICO('camera')}</button>`}</div></div>`;
@@ -1395,7 +1409,7 @@ $('#photo-in').addEventListener('change', e=>{ const f = e.target.files[0]; e.ta
 $('#d-addphoto').onclick = ()=> $('#photo-in').click();
 async function openViewer(id){
   const entry = S.log.find(l => l.photo === id); const u = await pUrl(id); if(!u) return;
-  const names = {circuit:'Circuit', cardio:'Cardio + Abs', 'circuit+cardio':'Circuit + Cardio/Abs', manual:'Own workout'};
+  const names = LOG_NAMES;
   $('#pv-img').src = u;
   $('#pv-title').textContent = entry ? (names[entry.type]||entry.type) + (entry.focus && entry.type!=='cardio' ? ' · ' + FOCUS[entry.focus].label : '') : '';
   $('#pv-date').textContent = entry ? `${new Date(entry.date+'T12:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})} · ${entry.mins} min` : '';
@@ -2136,8 +2150,220 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '16 · Insights';
+const APP_VERSION = '17 · Garmin import';
 
+
+
+/* ================= GARMIN IMPORT (.fit / Export Original .zip) ================= */
+// Minimal FIT decoder: returns {msgs: {num: [ {field:value} ]}}
+function parseFIT(buf){
+  const dv = new DataView(buf.buffer || buf, buf.byteOffset||0, buf.byteLength);
+  const hs = dv.getUint8(0);
+  if(String.fromCharCode(dv.getUint8(8),dv.getUint8(9),dv.getUint8(10),dv.getUint8(11)) !== '.FIT') throw new Error('Not a FIT file');
+  const end = hs + dv.getUint32(4, true);
+  let p = hs; const defs = {}, msgs = {}; let lastTs = 0;
+  const INV = {0:0xFF,1:0x7F,2:0xFF,3:0x7FFF,4:0xFFFF,5:0x7FFFFFFF,6:0xFFFFFFFF,10:0,11:0xFFFF,12:0xFFFFFFFF,13:0xFF};
+  const SZ = {0:1,1:1,2:1,3:2,4:2,5:4,6:4,7:1,8:4,9:8,10:1,11:2,12:4,13:1,14:8,15:8,16:8};
+  function readVal(bt, off, little){
+    const t = bt & 0x1F;
+    switch(t){
+      case 0: case 2: case 10: case 13: return dv.getUint8(off);
+      case 1: return dv.getInt8(off);
+      case 3: return dv.getInt16(off, little);
+      case 4: case 11: return dv.getUint16(off, little);
+      case 5: return dv.getInt32(off, little);
+      case 6: case 12: return dv.getUint32(off, little);
+      case 8: return dv.getFloat32(off, little);
+      case 9: return dv.getFloat64(off, little);
+      default: return null;
+    }
+  }
+  while(p < end){
+    const h = dv.getUint8(p++);
+    if(h & 0x80){ // compressed timestamp header
+      const lt = (h>>5)&3, off = h & 0x1F, d = defs[lt];
+      let ts = (lastTs & ~0x1F) + off; if(off < (lastTs & 0x1F)) ts += 0x20; lastTs = ts;
+      const m = readMsg(d); m[253] = ts; push(d.num, m); continue;
+    }
+    const lt = h & 0x0F;
+    if(h & 0x40){ // definition
+      p++; const little = dv.getUint8(p++) === 0; const num = dv.getUint16(p, little); p += 2;
+      const nf = dv.getUint8(p++), fields = [];
+      for(let i=0;i<nf;i++){ fields.push({n:dv.getUint8(p), s:dv.getUint8(p+1), t:dv.getUint8(p+2)}); p += 3; }
+      const dev = [];
+      if(h & 0x20){ const nd = dv.getUint8(p++); for(let i=0;i<nd;i++){ dev.push(dv.getUint8(p+1)); p += 3; } }
+      defs[lt] = {num, little, fields, dev};
+    } else {
+      const d = defs[lt]; if(!d) throw new Error('Bad FIT data');
+      const m = readMsg(d); if(m[253] != null) lastTs = m[253]; push(d.num, m);
+    }
+  }
+  function readMsg(d){
+    const m = {};
+    for(const f of d.fields){
+      const t = f.t & 0x1F, sz = SZ[t] || 1;
+      if(t === 7){ let s=''; for(let i=0;i<f.s;i++){ const c=dv.getUint8(p+i); if(!c) break; s+=String.fromCharCode(c);} m[f.n] = s; }
+      else if(f.s > sz){ const arr=[]; for(let i=0;i+sz<=f.s;i+=sz){ const v=readVal(f.t,p+i,d.little); arr.push(v===INV[t]?null:v);} m[f.n]=arr; }
+      else if(f.s === sz){ const v = readVal(f.t, p, d.little); m[f.n] = (v===INV[t]) ? null : v; }
+      p += f.s;
+    }
+    for(const s of d.dev) p += s;
+    return m;
+  }
+  function push(num, m){ (msgs[num] = msgs[num] || []).push(m); }
+  return msgs;
+}
+
+const FIT_EPOCH = 631065600; // seconds between 1970-01-01 and 1989-12-31 (FIT time zero)
+const G_SPORT = {1:'Run', 2:'Bike', 5:'Swim', 10:'Training', 11:'Walk', 15:'Rowing', 17:'Hike', 62:'HIIT'};
+const G_SUB = {20:'Strength', 26:'Cardio', 15:'Elliptical', 31:'Yoga', 70:'HIIT', 30:'Indoor rowing'};
+async function fitBytes(file){
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const isFit = buf.length > 12 && String.fromCharCode(buf[8],buf[9],buf[10],buf[11]) === '.FIT';
+  if(isFit) return buf;
+  if(!(buf[0]===0x50 && buf[1]===0x4B)) throw new Error('That isn\'t a .fit or .zip file.');
+  const dv = new DataView(buf.buffer);
+  let eo = -1; for(let i = buf.length-22; i >= Math.max(0, buf.length-65557); i--) if(dv.getUint32(i,true)===0x06054b50){ eo = i; break; }
+  if(eo < 0) throw new Error('Couldn\'t read that zip.');
+  let cp = dv.getUint32(eo+16,true); const n = dv.getUint16(eo+10,true);
+  for(let k=0;k<n;k++){
+    const method = dv.getUint16(cp+10,true), csize = dv.getUint32(cp+20,true), nl = dv.getUint16(cp+28,true),
+          xl = dv.getUint16(cp+30,true), cl = dv.getUint16(cp+32,true), lo = dv.getUint32(cp+42,true);
+    const name = new TextDecoder().decode(buf.subarray(cp+46, cp+46+nl));
+    cp += 46 + nl + xl + cl;
+    if(!/\.fit$/i.test(name)) continue;
+    const ds = lo + 30 + dv.getUint16(lo+26,true) + dv.getUint16(lo+28,true), data = buf.subarray(ds, ds+csize);
+    if(method === 0) return data;
+    if(method !== 8) throw new Error('Unsupported zip compression.');
+    if(typeof DecompressionStream === 'undefined') throw new Error('This browser can\'t open zips. In the Files app, tap the zip to unzip it, then pick the .fit file.');
+    const out = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    return new Uint8Array(out);
+  }
+  throw new Error('No .fit file inside that zip.');
+}
+function garminSummary(m){
+  const ses = (m[18]||[])[0]; if(!ses) throw new Error('No workout summary found in that file.');
+  const start = (ses[2] + FIT_EPOCH) * 1000, secs = (ses[8] ?? ses[7] ?? 0) / 1000;
+  const recs = (m[20]||[]).filter(r => r[3] && r[253]);
+  // heart rate: average into 15-second buckets for the chart; per-second-ish samples for zones
+  const hr = [], bucket = 15; let b = -1, sum = 0, cnt = 0;
+  const zoneSec = [0,0,0,0,0], rawHr = [];
+  recs.forEach((r,i) => {
+    const t = r[253]*1 + FIT_EPOCH - start/1000, k = Math.floor(t/bucket);
+    if(k !== b && cnt){ hr.push([b*bucket, Math.round(sum/cnt)]); sum = cnt = 0; }
+    b = k; sum += r[3]; cnt++;
+    const next = recs[i+1], dt = next ? Math.min(10, next[253]-r[253]) : 1;
+    rawHr.push([r[3], dt]);
+  });
+  if(cnt) hr.push([b*bucket, Math.round(sum/cnt)]);
+  const sportName = ses[110] || (m[12]||[{}])[0][3] || G_SUB[ses[6]] || G_SPORT[ses[5]] || 'Workout';
+  return {
+    id: String((m[0]||[{}])[0][3] || '') + ':' + ses[2], start, name: sportName,
+    secs: Math.round(secs), kcal: ses[11] ?? null, avgHr: ses[16] ?? null, maxHr: ses[17] ?? null,
+    te: ses[24] != null ? ses[24]/10 : null, ane: ses[137] != null ? ses[137]/10 : null,
+    hr, raw: rawHr.length ? rawHr : null,
+  };
+}
+function hrMax(){ return S.maxHr || Math.max(185, ...S.log.filter(l=>l.garmin&&l.garmin.maxHr).map(l=>l.garmin.maxHr)); }
+const ZONES = [['Zone 1 · Warm-up',.5,'#7d8796'],['Zone 2 · Easy',.6,'#4da3ff'],['Zone 3 · Aerobic',.7,'#3ecf8e'],['Zone 4 · Threshold',.8,'#ffb347'],['Zone 5 · Max',.9,'#ff4d6d']];
+function zoneMins(g){
+  const mx = hrMax(), out = [0,0,0,0,0];
+  (g.zraw || []).forEach(([bpm,dt]) => { const f = bpm/mx; for(let z=4; z>=0; z--) if(f >= ZONES[z][1]){ out[z] += dt; break; } });
+  return out.map(s => s/60);
+}
+function teLabel(v){ return v==null ? '' : v<1 ? 'No effect' : v<2 ? 'Minor' : v<3 ? 'Maintaining' : v<4 ? 'Improving' : v<5 ? 'Highly improving' : 'Overreaching'; }
+async function importGarmin(file){
+  let g;
+  try{ g = garminSummary(parseFIT(await fitBytes(file))); }
+  catch(e){ alert('Couldn\'t import that file. ' + (e && e.message ? e.message : '')); return; }
+  if(S.log.some(l => l.garmin && l.garmin.id === g.id)){ alert('That watch workout is already imported.'); return; }
+  const date = dkey(new Date(g.start)), mins = Math.max(1, Math.round(g.secs/60));
+  const data = {id:g.id, name:g.name, start:g.start, secs:g.secs, kcal:g.kcal, avgHr:g.avgHr, maxHr:g.maxHr, te:g.te, ane:g.ane, hr:g.hr,
+                zraw: g.raw ? compactRaw(g.raw) : null};
+  // attach to an app workout from the same day that started within 3 hours, otherwise add a new entry
+  const match = S.log.filter(l => l.date===date && !l.garmin && l.type!=='garmin' && Math.abs((l.ts - (l.mins||0)*60000) - g.start) < 3*3600e3)
+                     .sort((a,b)=>Math.abs(a.ts-g.start)-Math.abs(b.ts-g.start))[0];
+  let entry;
+  if(match && confirm(`Attach this watch data (${g.name}, ${mins} min${g.avgHr?`, ${g.avgHr} bpm avg`:''}) to your ${LOG_NAMES[match.type]||'workout'} from ${new Date(match.ts).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}?\n\nCancel adds it as a separate workout.`)){
+    match.garmin = data; entry = match;
+  } else {
+    entry = {date, ts:g.start + g.secs*1000, mins, type:'garmin', complete:true, garmin:data};
+    S.log.push(entry); S.log.sort((a,b)=>a.ts-b.ts);
+  }
+  save(); renderAll(); openGarmin(entry.ts);
+}
+// store zone samples compactly: merge runs of equal bpm
+function compactRaw(raw){ const out = []; raw.forEach(([b,dt]) => { const l = out[out.length-1]; if(l && l[0]===b) l[1]+=dt; else out.push([b,dt]); }); return out; }
+function hrChart(hr){
+  if(!hr || hr.length < 2) return '<p class="muted small">No heart-rate samples in this file.</p>';
+  const W = 320, H = 150, pl = 30, pb = 20, pt = 10, tmax = hr[hr.length-1][0] || 1;
+  const lo = Math.max(40, Math.floor((Math.min(...hr.map(h=>h[1]))-10)/10)*10), hi = Math.ceil((Math.max(...hr.map(h=>h[1]))+5)/10)*10;
+  const x = t => pl + (W-pl-4)*t/tmax, y = v => pt + (H-pt-pb)*(1-(v-lo)/(hi-lo));
+  const d = hr.map((h,i)=>`${i?'L':'M'}${x(h[0]).toFixed(1)},${y(h[1]).toFixed(1)}`).join('');
+  const mx = hrMax(), bands = ZONES.map(([n,f,c],i)=>{ const top = i<4 ? ZONES[i+1][1]*mx : hi, bot = f*mx;
+    const y1 = y(Math.min(hi, top)), y2 = y(Math.max(lo, bot)); return y2>y1 ? `<rect x="${pl}" y="${y1}" width="${W-pl-4}" height="${y2-y1}" fill="${c}" opacity=".08"/>` : ''; }).join('');
+  const ticks = [lo, Math.round((lo+hi)/2), hi].map(v=>`<text x="${pl-5}" y="${y(v)+3}" text-anchor="end" font-size="9" fill="var(--muted)">${v}</text><line x1="${pl}" x2="${W-4}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width=".5"/>`).join('');
+  const tl = [0, tmax/2, tmax].map((t,i)=>`<text x="${x(t)}" y="${H-5}" text-anchor="${['start','middle','end'][i]}" font-size="9" fill="var(--muted)">${Math.round(t/60)} min</text>`).join('');
+  return `<div class="hr-chart" id="hr-chart" data-hr='${JSON.stringify(hr)}' data-geo='${JSON.stringify({W,pl,tmax,lo,hi,H,pt,pb})}'>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Heart rate over the workout">${bands}${ticks}${tl}
+      <path d="${d}" fill="none" stroke="#ff4d6d" stroke-width="2" stroke-linejoin="round"/>
+      <line id="hr-x" x1="0" x2="0" y1="${pt}" y2="${H-pb}" stroke="var(--text)" stroke-width="1" opacity="0"/>
+      <circle id="hr-dot" r="4" fill="#ff4d6d" stroke="var(--card)" stroke-width="2" opacity="0"/></svg>
+    <div class="hr-tip" id="hr-tip"></div></div>`;
+}
+function wireHrChart(){
+  const el = $('#hr-chart'); if(!el) return;
+  const hr = JSON.parse(el.dataset.hr), g = JSON.parse(el.dataset.geo), svg = el.querySelector('svg');
+  const move = e => {
+    const r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * g.W / r.width;
+    const t = Math.max(0, Math.min(g.tmax, (sx - g.pl) / (g.W - g.pl - 4) * g.tmax));
+    let best = hr[0]; for(const h of hr) if(Math.abs(h[0]-t) < Math.abs(best[0]-t)) best = h;
+    const px = g.pl + (g.W-g.pl-4)*best[0]/g.tmax, py = g.pt + (g.H-g.pt-g.pb)*(1-(best[1]-g.lo)/(g.hi-g.lo));
+    el.querySelector('#hr-x').setAttribute('x1',px); el.querySelector('#hr-x').setAttribute('x2',px); el.querySelector('#hr-x').setAttribute('opacity',.4);
+    const dot = el.querySelector('#hr-dot'); dot.setAttribute('cx',px); dot.setAttribute('cy',py); dot.setAttribute('opacity',1);
+    const tip = el.querySelector('#hr-tip'); tip.style.display='block'; tip.style.left = (px / g.W * 100) + '%';
+    tip.textContent = `${best[1]} bpm · ${fmt(best[0])}`;
+  };
+  const leave = () => { el.querySelector('#hr-tip').style.display='none'; el.querySelector('#hr-dot').setAttribute('opacity',0); el.querySelector('#hr-x').setAttribute('opacity',0); };
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', leave);
+}
+function openGarmin(ts){
+  const l = S.log.find(x => x.ts === +ts); if(!l || !l.garmin) return;
+  const g = l.garmin, zm = zoneMins(g), zt = zm.reduce((a,b)=>a+b,0) || 1, d = new Date(g.start);
+  $('#ins-body').innerHTML = `
+  <div class="ins-hero" style="background:linear-gradient(135deg,#ff4d6d,#c2185b)">
+    <div class="small" style="opacity:.9;text-transform:uppercase;letter-spacing:.08em;font-weight:700">${ICO('watch')} Garmin · ${esc(g.name)}</div>
+    <div style="margin-top:6px;opacity:.95">${d.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})} · ${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}${l.type!=='garmin'?` · with your ${LOG_NAMES[l.type]||'workout'}`:''}</div>
+    <div class="ins-grid">
+      <div><b>${Math.round(g.secs/60)} min</b><span>duration</span></div>
+      <div><b>${g.kcal ?? '–'}</b><span>calories (watch)</span></div>
+      <div><b>${g.avgHr ?? '–'}</b><span>avg heart rate</span></div>
+      <div><b>${g.maxHr ?? '–'}</b><span>max heart rate</span></div>
+    </div>
+  </div>
+  <div class="card"><h2>Heart rate</h2><p class="muted small" style="margin:4px 0 8px">Touch the chart to see your heart rate at any moment.</p>${hrChart(g.hr)}</div>
+  ${g.zraw ? `<div class="card"><h2>Time in zones</h2>
+    ${ZONES.map(([n,f,c],i)=>`<div class="zone"><span style="width:140px">${n}</span><div class="zb"><i style="width:${zm[i]/zt*100}%;background:${c}"></i></div><span class="muted" style="width:52px;text-align:right">${zm[i]<1&&zm[i]>0?'<1':Math.round(zm[i])} min</span></div>`).join('')}
+    <div class="row between" style="margin-top:12px;gap:10px"><label class="muted small" for="g-max">Zones use max heart rate</label>
+      <input id="g-max" type="number" inputmode="numeric" min="120" max="230" value="${hrMax()}" style="width:80px;font:inherit;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px"></div>
+    <p class="muted small" style="margin-top:6px">Set this to the max heart rate shown in your Garmin settings so the zones match your watch.</p></div>` : ''}
+  ${g.te!=null ? `<div class="card"><h2>Training effect</h2>
+    <div class="fun">${ICO('heart')}<div style="flex:1"><b>Aerobic ${g.te.toFixed(1)}</b><div class="muted small">${teLabel(g.te)} · builds your endurance and heart health</div></div></div>
+    ${g.ane!=null?`<div class="fun">${ICO('bolt')}<div style="flex:1"><b>Anaerobic ${g.ane.toFixed(1)}</b><div class="muted small">${teLabel(g.ane)} · builds your ability to go hard in short bursts</div></div></div>`:''}
+    <p class="muted small" style="margin-top:8px">Garmin's 0–5 scale. 2–3 maintains fitness, 3–4 improves it.</p></div>` : ''}
+  <button class="block ghost" id="g-remove" data-ts="${l.ts}" style="color:#ff8080">Remove watch data</button>`;
+  $('#ins').classList.add('on'); $('#ins').scrollTop = 0;
+  wireHrChart();
+  const mi = $('#g-max'); if(mi) mi.onchange = e => { const v = parseInt(e.target.value,10); S.maxHr = v>=120&&v<=230 ? v : null; save(); openGarmin(ts); };
+  $('#g-remove').onclick = () => {
+    if(!confirm('Remove the watch data from this workout?')) return;
+    if(l.type==='garmin') S.log = S.log.filter(x => x !== l); else delete l.garmin;
+    save(); $('#ins').classList.remove('on'); renderAll();
+  };
+}
+$('#g-import').onclick = () => $('#g-in').click();
+$('#g-in').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if(f) importGarmin(f); });
+document.addEventListener('click', e => { const t = e.target.closest('[data-garmin]'); if(t) openGarmin(t.dataset.garmin); });
 
 /* ================= INSIGHTS (Progress → Your body report) ================= */
 const MUSCLES = [['Legs','Legs & glutes'],['Push','Chest & shoulders'],['Pull','Back'],['Arms','Arms'],['Core','Core']];
@@ -2230,10 +2456,12 @@ function weekChart(wks){
 function renderInsights(){
   const L = S.log, n = L.length, mins = L.reduce((a,l)=>a+(l.mins||0),0);
   const all = {Legs:0,Push:0,Pull:0,Arms:0,Core:0}, wk = {Legs:0,Push:0,Pull:0,Arms:0,Core:0};
-  let reps = 0, lbs = 0, kpk = 0, ropeMin = 0, bagMin = 0;
+  let reps = 0, lbs = 0, kpk = 0, ropeMin = 0, bagMin = 0, watchKcal = 0, watchN = 0, hrSum = 0, hrN = 0;
   const wk7 = new Date(); wk7.setHours(0,0,0,0); wk7.setDate(wk7.getDate()-6);
   L.forEach(l=>{
-    const st = entryStats(l); reps += st.reps; lbs += st.lbs; kpk += st.kcalPerKg;
+    const st = entryStats(l); reps += st.reps; lbs += st.lbs;
+    if(l.garmin && l.garmin.kcal != null){ watchKcal += l.garmin.kcal; watchN++; } else kpk += st.kcalPerKg;
+    if(l.garmin && l.garmin.avgHr){ hrSum += l.garmin.avgHr; hrN++; }
     const thisWk = new Date(l.date+'T12:00') >= wk7;
     Object.keys(all).forEach(m=>{ all[m] += st.sets[m]; if(thisWk) wk[m] += st.sets[m]; });
     if(l.kEx) l.kEx.forEach(x=>{ if(/^Jump Rope/.test(x)) ropeMin += .75; if(/^Bag/.test(x)) bagMin += .75; });
@@ -2241,7 +2469,7 @@ function renderInsights(){
   const wks = weeklyMins(8), best = Math.max(0, ...wks.map(w=>w.mins));
   const firstD = n ? new Date(L[0].date+'T12:00') : new Date(), weeksIn = Math.floor((Date.now()-firstD)/(7*864e5)) + (n?1:0);
   const week150 = weeklyMins(Math.max(1, weeksIn)).some(w=>w.mins>=150);
-  const kg = S.bodyLb ? S.bodyLb/2.2046 : 0, kcal = Math.round(kpk*kg);
+  const kg = S.bodyLb ? S.bodyLb/2.2046 : 0, estKcal = Math.round(kpk*kg), kcal = estKcal + watchKcal;
   const dayCount = [0,0,0,0,0,0,0]; L.forEach(l=>dayCount[new Date(l.date+'T12:00').getDay()]++);
   const favDay = n ? DAYS[dayCount.indexOf(Math.max(...dayCount))] : '';
   const growth = repGrowth();
@@ -2250,7 +2478,8 @@ function renderInsights(){
   if(mins) funs.push(['timer', `<b>${mins} minutes</b> moving. That's ${mins>=120?`${+(mins/120).toFixed(1)} movies'`:`${Math.max(1,Math.round(mins/22))} sitcom episode${Math.round(mins/22)>1?'s':''}'`} worth of time spent on you.`]);
   if(lbs) funs.push(['dumbbell', `<b>${Math.round(lbs).toLocaleString()} lb</b> lifted in logged rep sets, ${lbCompare(lbs)}.`]);
   if(reps) funs.push(['hash', `<b>${reps.toLocaleString()} reps</b> logged. Every one of them counts.`]);
-  if(kcal) funs.push(['flame', `<b>~${kcal.toLocaleString()} calories</b> burned (estimate), roughly ${Math.max(1,Math.round(kcal/250))} donut${Math.round(kcal/250)>1?'s':''}.`]);
+  if(kcal) funs.push(['flame', `<b>${estKcal?'~':''}${kcal.toLocaleString()} calories</b> burned${watchN?` (${watchN} measured by your watch${estKcal?', the rest estimated':''})`:' (estimate)'}, roughly ${Math.max(1,Math.round(kcal/250))} donut${Math.round(kcal/250)>1?'s':''}.`]);
+  if(hrN) funs.push(['heart', `<b>${Math.round(hrSum/hrN)} bpm</b> average heart rate across ${hrN} watch workout${hrN>1?'s':''}.`]);
   if(ropeMin+bagMin >= 5) funs.push(['bolt', `<b>${Math.round(ropeMin)} min</b> of jump rope${bagMin?` and <b>${Math.round(bagMin)} min</b> on the bag`:''}.`]);
   if(favDay) funs.push(['calendar', `<b>${favDay}</b> is your power day.`]);
 
@@ -2313,7 +2542,7 @@ function renderInsights(){
 function renderInsTeaser(){
   const el = $('#ins-teaser'); if(!el) return;
   const n = S.log.length, mins = S.log.reduce((a,l)=>a+(l.mins||0),0);
-  el.textContent = n ? `${n} workouts · ${mins} min · tap to see what they're doing for you` : 'See what your workouts are doing for you';
+  el.textContent = n ? `${n} workout${n===1?'':'s'} · ${mins} min · tap to see what ${n===1?'it\'s':'they\'re'} doing for you` : 'See what your workouts are doing for you';
 }
 $('#ins-open').onclick = ()=>{ renderInsights(); $('#ins').classList.add('on'); $('#ins').scrollTop = 0; };
 $('#ins-close').onclick = ()=> $('#ins').classList.remove('on');
