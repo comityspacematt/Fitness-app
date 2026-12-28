@@ -455,6 +455,19 @@ h2 .ico{margin-right:6px;color:var(--accent)}
       <li>Tripping is normal. Just reset and keep going — or jump without the rope until the timer ends.</li>
     </ul>
   </div>
+  <div class="card" id="ai-card">
+    <h2>Food lookup</h2>
+    <p class="muted small"><b>Search online</b> in the Food tab is free and needs no setup. It searches the USDA food database and Open Food Facts (packaged foods). Your search words are sent to those services.</p>
+    <label class="muted small" for="fdc-key" style="display:block;margin-top:8px">Optional free USDA key (raises the search limit). Get one at api.data.gov.</label>
+    <div class="row" style="gap:6px;margin-top:4px"><input id="fdc-key" class="f-in" type="password" autocomplete="off" placeholder="USDA API key" style="flex:1"><button class="icon-btn" id="fdc-save">Save</button></div>
+    <h3 style="margin-top:16px">AI estimates</h3>
+    <p class="muted small">For restaurant meals and homemade dishes, Claude can estimate calories and protein, and look up official nutrition on the web. This uses your own Anthropic API key and is billed to your Anthropic account: usually a few cents per estimate, more when it searches the web. The key is saved only on this phone and is never included in backups.</p>
+    <div id="ai-state" class="small" style="margin:6px 0"></div>
+    <div class="row" style="gap:6px"><input id="ai-key" class="f-in" type="password" autocomplete="off" placeholder="sk-ant-..." style="flex:1"><button class="icon-btn" id="ai-save">Save</button></div>
+    <label class="row between" style="margin-top:10px;gap:10px"><span class="small">Let the AI search the web for official nutrition</span><input type="checkbox" id="ai-web" style="width:22px;height:22px"></label>
+    <button class="block ghost" id="ai-remove" style="margin-top:8px;color:#ff8080">Remove AI key</button>
+    <p class="muted small" style="margin-top:8px">Create a key at platform.claude.com under API keys. Your food descriptions go straight from this phone to Anthropic.</p>
+  </div>
   <div class="card">
     <h2>Backup</h2>
     <p class="muted small">Your data only lives on this phone. Save a backup file to Files or iCloud Drive so you never lose your history, plan, quit progress or photos.</p>
@@ -581,7 +594,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
     <div class="row between"><div><h2 id="fa-title" style="margin:0">Add food</h2><div class="muted small" id="fa-sub"></div></div>
       <button class="icon-btn" id="fa-close">Close</button></div>
     <div class="fa-form">
-      <input id="fa-name" class="pk-search" placeholder="What did you eat?" autocomplete="off">
+      <input id="fa-name" class="pk-search" placeholder="What did you eat? e.g. Chipotle chicken bowl" autocomplete="off">
       <div class="row" style="gap:8px;margin-top:8px">
         <label class="fa-num"><span>Calories</span><input id="fa-kcal" type="number" inputmode="numeric" min="0" placeholder="0"></label>
         <label class="fa-num"><span>Protein g</span><input id="fa-pro" type="number" inputmode="decimal" min="0" placeholder="0"></label>
@@ -2132,7 +2145,7 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('keyup', e=>{ if(G && G.kind==='tunnel' && (e.key==='ArrowLeft' || e.key==='ArrowRight')) G.steer = 0; });
 
-function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); renderFood(); }
+function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); renderFood(); renderAiCard(); }
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
@@ -2206,7 +2219,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '19 · Food';
+const APP_VERSION = '20 · Food lookup';
 
 
 
@@ -2502,21 +2515,78 @@ const FSCIENCE = [
   {t:'Most people underestimate what they eat', b:'In a classic study, people who said they "couldn\'t lose weight" were eating about 47% more than they reported. Weighing portions for a week or two, logging cooking oils, drinks and bites, and checking labels makes your numbers much more accurate. If your data-based maintenance comes out far below the formula, missed logging is the usual reason.', s:['licht']},
   {t:'Don\'t eat back your workout calories', b:'Your target already includes your activity level, so you don\'t need to add exercise calories on top. Watches and machines often overestimate calories burned. Use the activity setting instead and let the weight trend tell you if you need to adjust.', s:[]},
 ];
+const FOOD_CATS = [['protein','Meat & fish'],['dairy','Eggs & dairy'],['grain','Grains & bread'],['fruit','Fruit'],['veg','Vegetables'],['fat','Nuts & fats'],['meal','Meals'],['fast','Fast food'],['snack','Snacks & sweets'],['drink','Drinks']];
 const COMMON_FOODS = [
-  ['Eggs (1 large)',72,6],['Egg whites (½ cup)',63,13],['Greek yogurt, nonfat (170 g)',100,17],['Chicken breast, cooked (4 oz)',187,35],
-  ['Ground beef 90% lean, cooked (4 oz)',245,28],['Steak, sirloin, cooked (4 oz)',220,33],['Salmon, cooked (4 oz)',233,25],['Tuna in water (1 can)',120,26],
-  ['Turkey deli meat (2 oz)',60,10],['Protein shake (1 scoop whey)',120,24],['Protein bar',200,20],['Cottage cheese, low-fat (½ cup)',90,12],
-  ['Milk, 2% (1 cup)',122,8],['Cheddar cheese (1 oz)',114,7],['Tofu, firm (½ cup)',180,20],['Bacon (2 slices)',90,6],
-  ['White rice, cooked (1 cup)',205,4],['Brown rice, cooked (1 cup)',216,5],['Pasta, cooked (1 cup)',220,8],['Bread (1 slice)',80,3],
-  ['Bagel (1 medium)',280,10],['Oatmeal, cooked (1 cup)',166,6],['Flour tortilla (8 in)',140,4],['Potato, baked (1 medium)',161,4],
-  ['Sweet potato (1 medium)',112,2],['Cereal (1 cup)',120,2],['Banana',105,1],['Apple',95,0],['Orange',62,1],['Berries (1 cup)',85,1],['Grapes (1 cup)',104,1],
-  ['Peanut butter (2 tbsp)',190,7],['Almonds (1 oz)',164,6],['Avocado (½)',120,2],['Olive oil (1 tbsp)',119,0],['Butter (1 tbsp)',102,0],
-  ['Salad greens (2 cups)',15,1],['Broccoli, cooked (1 cup)',55,4],['Mixed vegetables (1 cup)',80,3],['Salad dressing (2 tbsp)',140,0],
-  ['Cheeseburger, fast food',300,15],['Large burger, fast food',550,25],['Fries (medium)',365,4],['Chicken nuggets (6 pc)',270,14],
-  ['Pizza (1 slice, 14 in cheese)',285,12],['Burrito, restaurant size',950,45],['Turkey sub (6 in)',300,18],['Chips (1 oz)',150,2],
-  ['Chocolate bar',230,3],['Cookie',150,2],['Ice cream (½ cup)',140,2],['Donut',250,3],
-  ['Coffee, black',2,0],['Latte, 2% (16 oz)',190,13],['Soda (12 oz)',150,0],['Beer (12 oz)',150,2],['Light beer (12 oz)',100,1],
-  ['Wine (5 oz)',125,0],['Orange juice (8 oz)',110,2],['Sports drink (20 oz)',140,0],['Energy drink (16 oz)',210,0],
+  // Meat & fish (cooked weights)
+  ['Chicken breast (4 oz)',187,35,'protein'],['Chicken thigh, skinless (4 oz)',236,29,'protein'],['Rotisserie chicken, mixed (4 oz)',250,30,'protein'],['Chicken wings (6)',480,40,'protein'],
+  ['Ground turkey 93% (4 oz)',213,27,'protein'],['Turkey breast (4 oz)',153,34,'protein'],['Turkey deli meat (2 oz)',60,10,'protein'],['Ham deli meat (2 oz)',60,10,'protein'],
+  ['Ground beef 90% (4 oz)',245,28,'protein'],['Ground beef 80% (4 oz)',307,29,'protein'],['Sirloin steak (4 oz)',220,33,'protein'],['Ribeye steak (4 oz)',330,27,'protein'],
+  ['Pork chop (4 oz)',230,32,'protein'],['Pork tenderloin (4 oz)',163,30,'protein'],['Bacon (2 slices)',90,6,'protein'],['Sausage link (1)',85,4,'protein'],['Hot dog (1)',150,5,'protein'],
+  ['Salmon (4 oz)',233,25,'protein'],['Tilapia (4 oz)',145,30,'protein'],['Cod (4 oz)',119,26,'protein'],['Shrimp (4 oz)',112,27,'protein'],['Tuna in water (1 can)',120,26,'protein'],
+  ['Canned chicken (1 can, 5 oz)',150,30,'protein'],['Beef jerky (1 oz)',116,9,'protein'],['Meatballs (4)',280,16,'protein'],['Tofu, firm (½ cup)',180,20,'protein'],
+  ['Black beans (½ cup)',114,8,'protein'],['Chickpeas (½ cup)',134,7,'protein'],['Lentils (½ cup)',115,9,'protein'],['Edamame (½ cup)',94,9,'protein'],
+  ['Protein shake (1 scoop whey)',120,24,'protein'],['Protein shake, ready to drink',160,30,'protein'],['Protein bar',200,20,'protein'],
+  // Eggs & dairy
+  ['Egg (1 large)',72,6,'dairy'],['Eggs, scrambled (2) with butter',200,13,'dairy'],['Egg whites (½ cup)',63,13,'dairy'],['Greek yogurt, nonfat (170 g)',100,17,'dairy'],
+  ['Greek yogurt, flavored (150 g)',140,12,'dairy'],['Yogurt, regular flavored (6 oz)',150,6,'dairy'],['Cottage cheese, low-fat (½ cup)',90,12,'dairy'],
+  ['Milk, whole (1 cup)',149,8,'dairy'],['Milk, 2% (1 cup)',122,8,'dairy'],['Milk, skim (1 cup)',83,8,'dairy'],['Chocolate milk (1 cup)',190,8,'dairy'],
+  ['Almond milk, unsweetened (1 cup)',30,1,'dairy'],['Oat milk (1 cup)',120,3,'dairy'],['Cheddar cheese (1 oz)',114,7,'dairy'],['Mozzarella (1 oz)',85,6,'dairy'],
+  ['String cheese (1)',80,7,'dairy'],['Cheese slice, American (1)',70,4,'dairy'],['Parmesan (2 tbsp)',42,4,'dairy'],['Cream cheese (2 tbsp)',100,2,'dairy'],
+  ['Sour cream (2 tbsp)',60,1,'dairy'],['Half & half (2 tbsp)',40,1,'dairy'],['Coffee creamer (1 tbsp)',35,0,'dairy'],
+  // Grains & bread
+  ['White rice (1 cup)',205,4,'grain'],['Brown rice (1 cup)',216,5,'grain'],['Pasta (1 cup cooked)',220,8,'grain'],['Quinoa (1 cup)',222,8,'grain'],
+  ['Bread, white (1 slice)',75,2,'grain'],['Bread, whole wheat (1 slice)',80,4,'grain'],['Sourdough (1 slice)',120,4,'grain'],['English muffin',134,5,'grain'],
+  ['Bagel (1 medium)',280,10,'grain'],['Hamburger bun',140,5,'grain'],['Hot dog bun',120,4,'grain'],['Flour tortilla (8 in)',140,4,'grain'],['Corn tortilla (1)',52,1,'grain'],
+  ['Oatmeal (1 cup cooked)',166,6,'grain'],['Instant oatmeal packet, flavored',160,4,'grain'],['Cereal (1 cup)',120,2,'grain'],['Granola (½ cup)',250,6,'grain'],
+  ['Pancakes (2 medium)',350,8,'grain'],['Waffle (1 frozen)',95,2,'grain'],['French toast (2 slices)',300,10,'grain'],['Croissant',230,5,'grain'],
+  ['Muffin, bakery',420,6,'grain'],['Crackers (5)',80,1,'grain'],['Rice cakes (2)',70,2,'grain'],['Potato, baked (1 medium)',161,4,'grain'],
+  ['Sweet potato (1 medium)',112,2,'grain'],['Mashed potatoes (1 cup)',237,4,'grain'],['Couscous (1 cup)',176,6,'grain'],
+  // Fruit
+  ['Banana',105,1,'fruit'],['Apple',95,0,'fruit'],['Orange',62,1,'fruit'],['Pear',100,1,'fruit'],['Peach',59,1,'fruit'],['Grapes (1 cup)',104,1,'fruit'],
+  ['Strawberries (1 cup)',49,1,'fruit'],['Blueberries (1 cup)',84,1,'fruit'],['Raspberries (1 cup)',64,1,'fruit'],['Pineapple (1 cup)',82,1,'fruit'],
+  ['Mango (1 cup)',99,1,'fruit'],['Watermelon (2 cups)',92,2,'fruit'],['Cantaloupe (1 cup)',54,1,'fruit'],['Clementine',35,1,'fruit'],
+  ['Raisins (¼ cup)',123,1,'fruit'],['Dried cranberries (¼ cup)',123,0,'fruit'],['Applesauce, unsweetened (½ cup)',50,0,'fruit'],['Fruit cup in juice',70,0,'fruit'],
+  // Vegetables
+  ['Salad greens (2 cups)',15,1,'veg'],['Spinach, cooked (1 cup)',41,5,'veg'],['Broccoli (1 cup)',55,4,'veg'],['Green beans (1 cup)',44,2,'veg'],
+  ['Carrots (1 cup)',52,1,'veg'],['Baby carrots (10)',35,1,'veg'],['Corn (1 cup)',143,5,'veg'],['Peas (1 cup)',134,9,'veg'],['Mixed vegetables (1 cup)',80,3,'veg'],
+  ['Bell pepper (1)',30,1,'veg'],['Cucumber (1 cup)',16,1,'veg'],['Tomato (1 medium)',22,1,'veg'],['Zucchini (1 cup)',27,2,'veg'],['Cauliflower (1 cup)',29,2,'veg'],
+  ['Brussels sprouts (1 cup)',56,4,'veg'],['Asparagus (6 spears)',20,2,'veg'],['Mushrooms (1 cup)',44,3,'veg'],['Onion (½ cup)',32,1,'veg'],['Salsa (2 tbsp)',10,0,'veg'],
+  ['Side salad with dressing',150,2,'veg'],['Coleslaw (½ cup)',150,1,'veg'],['Guacamole (2 tbsp)',50,1,'veg'],
+  // Nuts & fats
+  ['Peanut butter (2 tbsp)',190,7,'fat'],['Almond butter (2 tbsp)',196,7,'fat'],['Almonds (1 oz)',164,6,'fat'],['Peanuts (1 oz)',166,7,'fat'],['Cashews (1 oz)',157,5,'fat'],
+  ['Walnuts (1 oz)',185,4,'fat'],['Trail mix (¼ cup)',175,5,'fat'],['Sunflower seeds (1 oz)',165,6,'fat'],['Chia seeds (1 tbsp)',60,2,'fat'],
+  ['Avocado (½)',120,2,'fat'],['Olive oil (1 tbsp)',119,0,'fat'],['Cooking spray (1 sec)',7,0,'fat'],['Butter (1 tbsp)',102,0,'fat'],
+  ['Mayonnaise (1 tbsp)',94,0,'fat'],['Ranch dressing (2 tbsp)',130,0,'fat'],['Italian dressing (2 tbsp)',70,0,'fat'],['Hummus (2 tbsp)',70,2,'fat'],
+  ['Ketchup (1 tbsp)',20,0,'fat'],['BBQ sauce (2 tbsp)',60,0,'fat'],['Honey (1 tbsp)',64,0,'fat'],['Maple syrup (2 tbsp)',104,0,'fat'],['Jam (1 tbsp)',50,0,'fat'],
+  // Meals (typical home portions)
+  ['Turkey sandwich',350,24,'meal'],['Ham & cheese sandwich',380,22,'meal'],['PB&J sandwich',380,13,'meal'],['Grilled cheese',400,15,'meal'],['BLT',420,15,'meal'],
+  ['Chicken salad sandwich',450,20,'meal'],['Tuna salad sandwich',420,22,'meal'],['Chicken Caesar salad',470,35,'meal'],['Cobb salad',550,35,'meal'],
+  ['Spaghetti with meat sauce (2 cups)',600,28,'meal'],['Mac & cheese (1 cup)',350,13,'meal'],['Chicken stir-fry with rice',550,32,'meal'],['Fried rice (1 cup)',240,6,'meal'],
+  ['Chili with beans (1 cup)',260,16,'meal'],['Chicken noodle soup (1 cup)',90,6,'meal'],['Beef stew (1 cup)',220,16,'meal'],['Tacos, beef (2)',420,20,'meal'],
+  ['Chicken burrito bowl, homemade',550,40,'meal'],['Quesadilla, chicken',530,32,'meal'],['Omelet, 3 egg with cheese',360,24,'meal'],['Breakfast burrito',450,20,'meal'],
+  ['Frozen meal, light',300,18,'meal'],['Frozen pizza (⅓ pizza)',380,15,'meal'],['Ramen, instant (1 pack)',380,8,'meal'],['Sushi roll, California (8 pc)',255,9,'meal'],
+  ['Poke bowl',650,35,'meal'],['Pad thai (restaurant)',900,30,'meal'],['Chicken tikka masala with rice',800,40,'meal'],['Lasagna (1 piece)',400,22,'meal'],
+  // Fast food (typical, check the restaurant for exact)
+  ['Cheeseburger, fast food',300,15,'fast'],['Double cheeseburger',450,25,'fast'],['Large burger, fast food',550,25,'fast'],['Quarter-pound burger with cheese',520,30,'fast'],
+  ['Fries, small',230,3,'fast'],['Fries, medium',365,4,'fast'],['Fries, large',490,6,'fast'],['Chicken nuggets (6 pc)',270,14,'fast'],['Chicken nuggets (10 pc)',450,24,'fast'],
+  ['Crispy chicken sandwich',500,28,'fast'],['Grilled chicken sandwich',380,35,'fast'],['Chicken tenders (3)',360,26,'fast'],['Fried chicken breast',390,35,'fast'],
+  ['Pizza slice, cheese (14 in)',285,12,'fast'],['Pizza slice, pepperoni (14 in)',310,13,'fast'],['Burrito, restaurant size',950,45,'fast'],['Burrito bowl, chicken (restaurant)',700,45,'fast'],
+  ['Taco, fast food (1)',170,8,'fast'],['Sub, turkey (6 in)',300,18,'fast'],['Sub, Italian (6 in)',450,20,'fast'],['Sub, footlong turkey',600,36,'fast'],
+  ['Breakfast sandwich, egg & cheese',300,13,'fast'],['Breakfast sandwich, sausage egg cheese',480,20,'fast'],['Hash brown',150,1,'fast'],
+  ['Chicken wrap',450,28,'fast'],['Onion rings, medium',400,5,'fast'],['Milkshake, medium',650,14,'fast'],
+  // Snacks & sweets
+  ['Chips (1 oz)',150,2,'snack'],['Tortilla chips (1 oz)',140,2,'snack'],['Pretzels (1 oz)',110,3,'snack'],['Popcorn, microwave (3 cups)',100,3,'snack'],
+  ['Popcorn, movie (medium)',600,8,'snack'],['Granola bar',120,2,'snack'],['Chocolate bar',230,3,'snack'],['Peanut butter cups (2)',210,5,'snack'],
+  ['Candy, gummy (1 oz)',100,0,'snack'],['Cookie',150,2,'snack'],['Chocolate chip cookie, large',220,2,'snack'],['Brownie',230,3,'snack'],
+  ['Donut, glazed',250,3,'snack'],['Cake slice with frosting',350,4,'snack'],['Cupcake',300,3,'snack'],['Pie slice',350,3,'snack'],
+  ['Ice cream (½ cup)',140,2,'snack'],['Frozen yogurt (½ cup)',110,3,'snack'],['Dark chocolate (1 oz)',170,2,'snack'],['Pop-Tart (1 pastry)',200,2,'snack'],
+  // Drinks
+  ['Water',0,0,'drink'],['Coffee, black',2,0,'drink'],['Coffee with cream & sugar',70,1,'drink'],['Latte, 2% (16 oz)',190,13,'drink'],['Cappuccino (16 oz)',130,8,'drink'],
+  ['Mocha (16 oz)',360,13,'drink'],['Frappuccino-style drink (16 oz)',380,5,'drink'],['Cold brew, black',5,0,'drink'],['Sweet tea (16 oz)',180,0,'drink'],
+  ['Soda (12 oz)',150,0,'drink'],['Soda (20 oz)',240,0,'drink'],['Diet soda',0,0,'drink'],['Orange juice (8 oz)',110,2,'drink'],['Apple juice (8 oz)',115,0,'drink'],
+  ['Sports drink (20 oz)',140,0,'drink'],['Energy drink (16 oz)',210,0,'drink'],['Energy drink, sugar-free',10,0,'drink'],['Smoothie (16 oz)',300,5,'drink'],
+  ['Beer (12 oz)',150,2,'drink'],['Light beer (12 oz)',100,1,'drink'],['IPA (12 oz)',200,2,'drink'],['Wine (5 oz)',125,0,'drink'],['Hard seltzer (12 oz)',100,0,'drink'],
+  ['Liquor shot (1.5 oz)',97,0,'drink'],['Margarita',275,0,'drink'],['Mixed drink with soda',190,0,'drink'],
 ];
 const ACTIVITY = [[1.2,'Mostly sitting','Desk job, little walking'],[1.375,'Lightly active','Workouts 1–3 days a week'],[1.55,'Active','Workouts 3–5 days a week'],[1.725,'Very active','Hard training most days or a physical job']];
 const PACES = [[0,'Maintain'],[0.5,'0.5 lb/wk'],[1,'1 lb/wk'],[1.5,'1.5 lb/wk'],[2,'2 lb/wk']];
@@ -2559,7 +2629,8 @@ function plan(){
 function renderFood(){
   const box = $('#food-box'); if(!box) return;
   const F = FD();
-  if(!F.prof || FV.setup){ box.innerHTML = foodSetup(); return; }
+  if(!F.prof || FV.editing){ box.innerHTML = foodSetup(); return; }
+  FV.setup = null;
   if(!FV.day) FV.day = dkey();
   const tabs = `<div class="chips" style="margin-bottom:12px">${[['today','Today'],['progress','Progress'],['science','Science']].map(([k,l])=>`<button class="chip ${FV.tab===k?'on':''}" data-ftab="${k}">${l}</button>`).join('')}</div>`;
   box.innerHTML = tabs + (FV.tab==='today' ? foodToday() : FV.tab==='progress' ? foodProgress() : foodScience());
@@ -2713,21 +2784,163 @@ function foodScience(){
 /* --- add-food sheet --- */
 let FA = null; // {meal, tab, q}
 function openFoodAdd(meal){
-  FA = {meal, tab: FD().recent.length ? 'recent' : 'common', q:''};
+  FA = {meal, tab: FD().recent.length ? 'recent' : 'protein', q:'', online:null, ai:null};
   $('#fa-name').value = ''; $('#fa-kcal').value = ''; $('#fa-pro').value = ''; $('#fa-qty').value = 1;
   $('#fa-title').textContent = 'Add to ' + MEALS.find(m=>m[0]===meal)[1];
   $('#fadd').classList.add('on'); renderFoodAdd();
 }
 function closeFoodAdd(){ FA = null; $('#fadd').classList.remove('on'); }
+const foodRow = (x, attrs) => `<button class="pk-item" ${attrs}><div class="row between" style="gap:10px"><span class="name">${esc(x.n)}</span><span class="muted" style="white-space:nowrap">${x.k} cal</span></div>
+  <div class="muted small">${[x.serving?esc(x.serving):'', x.p?`${x.p} g protein`:'', x.src?esc(x.src):''].filter(Boolean).join(' · ')}</div></button>`;
 function renderFoodAdd(){
   if(!FA) return;
-  const F = FD(), q = FA.q.trim().toLowerCase();
-  $('#fa-sub').textContent = 'Type it in, or tap a food below. Servings multiplies whatever you add.';
-  $('#fa-tabs').innerHTML = [['recent','Recent'],['common','Common foods']].map(([k,l])=>`<button class="chip ${FA.tab===k&&!q?'on':''}" data-fat="${k}">${l}</button>`).join('');
-  const recent = F.recent.map(r=>[r.n,r.k,r.p]), pool = q ? [...recent, ...COMMON_FOODS.filter(c=>!recent.some(r=>r[0]===c[0]))].filter(f=>f[0].toLowerCase().includes(q)) : FA.tab==='recent' ? recent : COMMON_FOODS;
-  $('#fa-list').innerHTML = pool.length ? pool.map(([n,k,p])=>`<button class="pk-item" data-fan="${esc(n)}" data-fak="${k}" data-fap="${p||0}"><div class="row between"><span class="name">${esc(n)}</span><span class="muted">${k} cal</span></div>${p?`<div class="muted small">${p} g protein</div>`:''}</button>`).join('')
-    : `<p class="muted" style="text-align:center;margin-top:20px">${FA.tab==='recent'&&!q?'Foods you add show up here for one-tap logging.':'No match. Type the calories above to add it.'}</p>`;
+  const F = FD(), q = FA.q.trim().toLowerCase(), hasAI = !!localStorage.getItem(AI_KEY);
+  $('#fa-sub').textContent = 'Type it in, pick a food below, or look it up online. Servings multiplies whatever you add.';
+  $('#fa-tabs').innerHTML = q ? '' : [['recent','Recent'], ...FOOD_CATS].map(([k,l])=>`<button class="chip ${FA.tab===k?'on':''}" data-fat="${k}">${l}</button>`).join('');
+  const recent = F.recent.map(r=>({n:r.n, k:r.k, p:r.p}));
+  const lib = COMMON_FOODS.map(([n,k,p,c])=>({n,k,p,c}));
+  let html = '';
+  if(q){
+    const words = q.split(/\s+/).filter(Boolean);
+    const hit = x => words.every(w => x.n.toLowerCase().includes(w));
+    const local = [...recent.filter(hit), ...lib.filter(x => hit(x) && !recent.some(r=>r.n===x.n))];
+    html += local.length ? local.slice(0,25).map(x=>foodRow(x, `data-fan="${esc(x.n)}" data-fak="${x.k}" data-fap="${x.p||0}"`)).join('') : `<p class="muted small" style="margin:10px 4px">Not in your library.</p>`;
+    html += `<div class="row" style="gap:8px;margin:12px 0 4px">
+      <button class="block" id="fa-online" style="flex:1">${ICO('search')} Search online</button>
+      <button class="block" id="fa-ai" style="flex:1">${ICO('bulb')} ${hasAI ? 'Ask AI' : 'AI estimate'}</button></div>`;
+    if(FA.ai && FA.ai.q.toLowerCase() === q){
+      const A = FA.ai;
+      if(A.loading) html += `<div class="note">Asking the AI${localStorage.getItem('wn-ai-web')!=='off'?' (it may search the web)':''}…</div>`;
+      else if(A.err) html += `<div class="note" style="color:#ff8080">${esc(A.err)}</div>`;
+      else if(A.res){ const r = A.res;
+        html += `<div class="note" style="text-align:left"><b>AI estimate</b> <span class="tag ${r.conf==='high'?'core':r.conf==='low'?'':'cardio'}">${r.conf} confidence</span>
+          <div style="font-size:16px;margin-top:6px;color:var(--text)"><b>${esc(r.n)}</b></div>
+          <div>${esc(r.serving)} · <b>${r.k} cal</b> · ${r.p} g protein</div>
+          ${r.note?`<div class="small" style="margin-top:4px">${esc(r.note)}</div>`:''}
+          ${r.sources.length?`<div class="small" style="margin-top:6px">Sources: ${r.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:var(--accent2)">${esc(s.title.slice(0,40))}</a>`).join(' · ')}</div>`:''}
+          <button class="primary block" id="fa-ai-use" style="margin-top:10px">Use this</button>
+          <div class="small" style="margin-top:6px">AI estimates can be off. Check the numbers before adding.</div></div>`; }
+    }
+    if(FA.online && FA.online.q.toLowerCase() === q){
+      const O = FA.online;
+      if(O.loading) html += `<div class="note">Searching USDA and Open Food Facts…</div>`;
+      else {
+        if(O.errs && O.errs.length) html += `<div class="note">${O.errs.map(esc).join('<br>')}</div>`;
+        html += O.items && O.items.length ? `<div class="muted small" style="margin:10px 4px 2px">Online results: tap one to check and add it</div>` + O.items.map((x,i)=>foodRow(x, `data-fon="${i}"`)).join('')
+          : (O.errs && O.errs.length ? '' : `<p class="muted small" style="margin:10px 4px">No online results. Try fewer words, or use the AI estimate.</p>`);
+      }
+    }
+  } else {
+    const pool = FA.tab==='recent' ? recent : lib.filter(x=>x.c===FA.tab);
+    html = pool.length ? pool.map(x=>foodRow(x, `data-fan="${esc(x.n)}" data-fak="${x.k}" data-fap="${x.p||0}"`)).join('')
+      : `<p class="muted" style="text-align:center;margin-top:20px">Foods you add show up here for one-tap logging.</p>`;
+  }
+  $('#fa-list').innerHTML = html;
 }
+/* --- online lookup: USDA FoodData Central + Open Food Facts (free), optional Claude estimate (user's own key) --- */
+const AI_KEY = 'wn-ai-key', FDC_KEY = 'wn-fdc-key';      // kept out of S so backups and the service worker never see them
+const AI_MODEL = 'claude-opus-5-6';
+const SDK_URL = 'https://esm.sh/@anthropic-ai/sdk';
+const tcase = s => s.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase());
+const r1 = v => Math.round(v*10)/10;
+function withTimeout(ms){ const c = new AbortController(); const t = setTimeout(()=>c.abort(), ms); return {signal:c.signal, done:()=>clearTimeout(t)}; }
+async function searchUSDA(q){
+  const key = localStorage.getItem(FDC_KEY) || 'DEMO_KEY', to = withTimeout(9000);
+  const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(q)}&pageSize=15&dataType=${encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS),Branded')}`;
+  try{
+    const res = await fetch(url, {signal:to.signal});
+    if(res.status === 429) throw new Error('USDA search limit reached. Try again in a bit, or add a free USDA key in Gear.');
+    if(!res.ok) throw new Error('USDA search failed (' + res.status + ')');
+    const j = await res.json();
+    return (j.foods || []).map(f => {
+      const nut = ids => { const n = (f.foodNutrients||[]).find(x => ids.includes(x.nutrientId) || ids.includes(+x.nutrientNumber)); return n ? n.value : null; };
+      let kcal100 = nut([1008, 208]); if(kcal100 == null) kcal100 = nut([2047, 2048, 957, 958]);
+      const p100 = nut([1003, 203]) || 0;
+      if(kcal100 == null) return null;
+      let g = 100, serving = '100 g';
+      if(f.servingSize && /^(g|grm|ml|mlt)$/i.test(f.servingSizeUnit||'')){ g = f.servingSize; serving = f.householdServingFullText ? `${f.householdServingFullText} (${Math.round(g)} g)` : `${Math.round(g)} g`; }
+      else { const m = (f.foodMeasures||[]).find(x => x.gramWeight > 0 && x.disseminationText && !/quantity not specified/i.test(x.disseminationText)); if(m){ g = m.gramWeight; serving = `${m.disseminationText} (${Math.round(g)} g)`; } }
+      const brand = f.brandName || f.brandOwner;
+      return {n: tcase(f.description) + (brand ? ` (${tcase(brand)})` : ''), k: Math.round(kcal100*g/100), p: r1(p100*g/100), serving, src:'USDA'};
+    }).filter(Boolean);
+  } finally { to.done(); }
+}
+async function searchOFF(q){
+  const to = withTimeout(9000);
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=15&fields=product_name,brands,nutriments,serving_size,serving_quantity`;
+  try{
+    const res = await fetch(url, {signal:to.signal});
+    if(!res.ok) throw new Error('Open Food Facts search failed (' + res.status + ')');
+    const j = await res.json();
+    return (j.products || []).map(x => {
+      const nm = x.nutriments || {}, name = (x.product_name || '').trim(); if(!name) return null;
+      let k, p, serving;
+      if(nm['energy-kcal_serving'] != null){ k = nm['energy-kcal_serving']; p = nm.proteins_serving || 0; serving = x.serving_size || '1 serving'; }
+      else if(nm['energy-kcal_100g'] != null && x.serving_quantity > 0){ const g = +x.serving_quantity; k = nm['energy-kcal_100g']*g/100; p = (nm.proteins_100g||0)*g/100; serving = x.serving_size || `${g} g`; }
+      else if(nm['energy-kcal_100g'] != null){ k = nm['energy-kcal_100g']; p = nm.proteins_100g || 0; serving = '100 g'; }
+      else return null;
+      const brand = (x.brands || '').split(',')[0].trim();
+      return {n: name + (brand ? ` (${brand})` : ''), k: Math.round(k), p: r1(p), serving, src:'Open Food Facts'};
+    }).filter(Boolean);
+  } finally { to.done(); }
+}
+async function onlineSearch(q){
+  FA.online = {loading:true, q}; renderFoodAdd();
+  const [u, o] = await Promise.allSettled([searchUSDA(q), searchOFF(q)]);
+  if(!FA || FA.online.q !== q) return;
+  const items = [...(u.status==='fulfilled'?u.value:[]), ...(o.status==='fulfilled'?o.value:[])];
+  const errs = [u, o].filter(x=>x.status==='rejected').map(x => x.reason && x.reason.name==='AbortError' ? 'A search timed out.' : (x.reason && x.reason.message) || 'Search failed.');
+  FA.online = {q, items, errs}; renderFoodAdd();
+}
+/* AI estimate with Claude: runs from the phone with the user's own API key */
+let _sdk = null;
+async function aiEstimate(q){
+  const key = localStorage.getItem(AI_KEY); if(!key) return;
+  FA.ai = {loading:true, q}; renderFoodAdd();
+  try{
+    _sdk = _sdk || (await import(SDK_URL)).default;
+    const Anthropic = _sdk;
+    const client = new Anthropic({apiKey:key, dangerouslyAllowBrowser:true});   // key stays on this phone; requests go straight to Anthropic
+    const useWeb = localStorage.getItem('wn-ai-web') !== 'off';
+    const params = {
+      model: AI_MODEL, max_tokens: 16000,
+      output_config: {effort: 'low'},
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      system: 'You estimate nutrition for entries in a personal food log. Estimate calories and protein for exactly the portion described; if no portion is given, assume one typical serving and say what you assumed. For restaurant, chain or packaged items, use the official published nutrition when you can find it. Reply with only a JSON object, no other text: {"name": short food name, "serving": the portion you assumed, "calories": integer, "protein_g": number, "confidence": "high" | "medium" | "low", "note": one short sentence on what the estimate is based on}',
+      messages: [{role:'user', content: q}],
+    };
+    if(useWeb) params.tools = [{type:'web_search_20260318', name:'web_search', max_uses:3}];
+    let resp, turns = 0;
+    do{
+      resp = await client.beta.messages.create(params);
+      if(resp.stop_reason === 'pause_turn'){ params.messages = [...params.messages, {role:'assistant', content: resp.content}]; }
+    } while(resp.stop_reason === 'pause_turn' && ++turns < 4);
+    if(resp.stop_reason === 'refusal') throw new Error('The AI declined to estimate this one.');
+    const texts = resp.content.filter(b => b.type === 'text'), text = texts.map(b => b.text).join('');
+    const sources = []; texts.forEach(b => (b.citations||[]).forEach(c => { if(c.url && !sources.some(s=>s.url===c.url)) sources.push({url:c.url, title:c.title||c.url}); }));
+    const m = text.slice(text.indexOf('{'), text.lastIndexOf('}')+1);
+    let j; try{ j = JSON.parse(m); }catch(_){ throw new Error('Couldn\'t read the AI\'s answer. Try rewording the food.'); }
+    const kc = Math.round(+j.calories), pr = +j.protein_g;
+    if(!(kc >= 0 && kc <= 6000) || !(pr >= 0 && pr <= 400)) throw new Error('The AI\'s numbers looked wrong. Try adding a portion size.');
+    if(!FA || FA.ai.q !== q) return;
+    FA.ai = {q, res:{n: String(j.name||q).slice(0,80), k: kc, p: r1(pr), serving: String(j.serving||'').slice(0,80), conf: ['high','medium','low'].includes(j.confidence)?j.confidence:'medium', note: String(j.note||'').slice(0,200), sources: sources.slice(0,3)}};
+  }catch(e){
+    if(!FA) return;
+    const st = e && e.status;
+    const msg = st===401 ? 'Your Anthropic API key was rejected. Check it in Gear.'
+      : st===429 ? 'Too many requests right now. Try again in a minute.'
+      : st===400 && /credit|billing/i.test(e.message||'') ? 'Your Anthropic account is out of credit.'
+      : /Failed to fetch|NetworkError|Load failed|import/i.test((e && e.message)||'') ? 'Couldn\'t reach the AI service. Check your connection.'
+      : (e && e.message) || 'AI estimate failed.';
+    FA.ai = {q, err: msg};
+  }
+  renderFoodAdd();
+}
+function fillForm(x){
+  $('#fa-name').value = x.n; $('#fa-kcal').value = x.k; $('#fa-pro').value = x.p || ''; $('#fa-qty').value = 1;
+  FA.q = ''; FA.filled = x; renderFoodAdd(); $('#fa-kcal').focus();
+}
+
 function addFood(n, k, p){
   const F = FD(), qty = Math.max(0.25, parseFloat($('#fa-qty').value) || 1);
   if(!n || !(k >= 0)) return;
@@ -2741,9 +2954,18 @@ $('#fa-close').onclick = closeFoodAdd;
 $('#fadd').addEventListener('click', e => {
   if(e.target.id==='fadd') return closeFoodAdd();
   const t = e.target.closest('[data-fat]'); if(t){ FA.tab = t.dataset.fat; FA.q=''; $('#fa-name').value=''; renderFoodAdd(); return; }
-  const it = e.target.closest('[data-fan]'); if(it) addFood(it.dataset.fan, +it.dataset.fak, +it.dataset.fap);
+  const it = e.target.closest('[data-fan]'); if(it) return addFood(it.dataset.fan, +it.dataset.fak, +it.dataset.fap);
+  const on = e.target.closest('[data-fon]'); if(on){ const x = FA.online.items[+on.dataset.fon]; return fillForm(x); }
+  if(e.target.closest('#fa-online')){ const q = $('#fa-name').value.trim(); if(q.length >= 2) onlineSearch(q); return; }
+  if(e.target.closest('#fa-ai')){
+    const q = $('#fa-name').value.trim(); if(q.length < 2) return;
+    if(!localStorage.getItem(AI_KEY)){ if(confirm('AI estimates use your own Anthropic API key, which you add in Gear. Open Gear now?')){ closeFoodAdd(); show('gear'); setTimeout(()=>{ const c = $('#ai-card'); if(c) c.scrollIntoView({block:'center'}); }, 50); } return; }
+    aiEstimate(q); return;
+  }
+  if(e.target.closest('#fa-ai-use')) return fillForm(FA.ai.res);
 });
 $('#fa-name').addEventListener('input', e => { FA.q = e.target.value; renderFoodAdd(); });
+$('#fa-name').addEventListener('keydown', e => { if(e.key==='Enter' && FA && FA.q.trim().length>=2 && !$('#fa-kcal').value){ e.preventDefault(); onlineSearch(FA.q.trim()); } });
 $('#fa-add').onclick = () => {
   const n = $('#fa-name').value.trim() || 'Quick add', k = parseFloat($('#fa-kcal').value);
   if(!(k >= 0)){ $('#fa-kcal').focus(); return; }
@@ -2759,13 +2981,13 @@ document.addEventListener('click', e => {
   else if(t.dataset.fadd){ openFoodAdd(t.dataset.fadd); return; }
   else if(t.dataset.fdel!==undefined){ F.days[FV.day].splice(+t.dataset.fdel, 1); if(!F.days[FV.day].length) delete F.days[FV.day]; save(); }
   else if(t.dataset.fset){ const v = t.dataset.v; FV.setup[t.dataset.fset] = isNaN(v) ? v : +v; }
-  else if(t.id==='f-edit'){ FV.setup = null; FV.setup = {...F.prof, ft:Math.floor(F.prof.htIn/12), inch:F.prof.htIn%12}; }
-  else if(t.id==='f-cancel'){ FV.setup = null; }
+  else if(t.id==='f-edit'){ FV.editing = true; FV.setup = {...F.prof, ft:Math.floor(F.prof.htIn/12), inch:F.prof.htIn%12}; }
+  else if(t.id==='f-cancel'){ FV.editing = false; FV.setup = null; }
   else if(t.id==='f-usedata'){ F.prof.useData = !F.prof.useData; save(); }
   else if(t.id==='f-save'){
     const d = FV.setup, pr = {sex:d.sex, age:+d.age, htIn:(+d.ft)*12+(+d.inch||0), lb:+d.lb, goalLb:+d.goalLb, act:+d.act, rate:+d.rate, start: F.prof ? F.prof.start : dkey(), useData: F.prof ? !!F.prof.useData : false};
     if(!F.prof && !F.wt[dkey()]) F.wt[dkey()] = pr.lb;
-    F.prof = pr; FV.setup = null; save();
+    F.prof = pr; FV.setup = null; FV.editing = false; save();
   }
   renderFood(); if(t.dataset.ftab || t.id==='f-save') window.scrollTo(0,0);
 });
@@ -2956,6 +3178,21 @@ function renderInsTeaser(){
 $('#ins-open').onclick = ()=>{ renderInsights(); $('#ins').classList.add('on'); $('#ins').scrollTop = 0; };
 $('#ins-close').onclick = ()=> $('#ins').classList.remove('on');
 
+function renderAiCard(){
+  const st = $('#ai-state'); if(!st) return;
+  const k = localStorage.getItem(AI_KEY);
+  st.innerHTML = k ? `${ICO('check')} AI key saved (ends in …${esc(k.slice(-4))})` : '<span class="muted">No AI key saved.</span>';
+  $('#ai-remove').style.display = k ? '' : 'none';
+  $('#ai-web').checked = localStorage.getItem('wn-ai-web') !== 'off';
+  const f = localStorage.getItem(FDC_KEY); $('#fdc-key').placeholder = f ? `USDA key saved (…${f.slice(-4)})` : 'USDA API key';
+}
+$('#ai-save').onclick = () => { const v = $('#ai-key').value.trim(); if(!v) return;
+  if(!/^sk-ant-/.test(v) && !confirm('That doesn\'t look like an Anthropic API key (they start with sk-ant-). Save it anyway?')) return;
+  localStorage.setItem(AI_KEY, v); $('#ai-key').value = ''; renderAiCard(); };
+$('#ai-remove').onclick = () => { if(!confirm('Remove your AI key from this phone?')) return; localStorage.removeItem(AI_KEY); renderAiCard(); };
+$('#ai-web').onchange = e => { localStorage.setItem('wn-ai-web', e.target.checked ? 'on' : 'off'); };
+$('#fdc-save').onclick = () => { const v = $('#fdc-key').value.trim(); if(v) localStorage.setItem(FDC_KEY, v); else localStorage.removeItem(FDC_KEY); $('#fdc-key').value = ''; renderAiCard(); };
+
 /* ---- Backup: export / import everything (settings, history, plan, quit, photos) ---- */
 const blobToDataURL = b => new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); });
 function renderBackup(){
@@ -3011,7 +3248,7 @@ $('#check-update').onclick = async ()=>{
   // Reload past every cache; your saved data is untouched
   location.replace(location.pathname + '?v=' + Date.now());
 };
-$('#reset').onclick = ()=>{ if(confirm('Erase all history, photos and settings?')){ localStorage.removeItem('wn'); try{ indexedDB.deleteDatabase('wn-photos'); }catch(e){} setTimeout(()=>location.reload(), 300); } };
+$('#reset').onclick = ()=>{ if(confirm('Erase all history, photos and settings?')){ localStorage.removeItem('wn'); ['wn-ai-key','wn-fdc-key','wn-ai-web'].forEach(k=>localStorage.removeItem(k)); try{ indexedDB.deleteDatabase('wn-photos'); }catch(e){} setTimeout(()=>location.reload(), 300); } };
 
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r=>{ swReg=r; syncSW(); r.update().catch(()=>{}); }).catch(()=>{});
