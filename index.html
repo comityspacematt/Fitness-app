@@ -61,7 +61,7 @@ button:active{transform:scale(.98)}
 .tag.cardio{color:var(--rest)} .tag.core{color:var(--good)}
 details summary{cursor:pointer;color:var(--muted);font-size:14px;margin-top:8px}
 nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,17,21,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;padding:6px 6px max(6px, env(safe-area-inset-bottom));z-index:10}
-nav button{flex:1;flex-direction:column;gap:2px;background:none;font-size:11px;color:var(--muted);padding:6px}
+nav button{flex:1;min-width:0;flex-direction:column;gap:2px;background:none;font-size:10.5px;color:var(--muted);padding:6px 1px;letter-spacing:-.1px}
 nav button .i{display:block;line-height:0}
 nav button .i .ico{width:22px;height:22px}
 nav button.on{color:var(--accent)}
@@ -92,6 +92,25 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 .wx .rr{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .wx .rr span{background:var(--card2);border-radius:8px;padding:2px 8px;font-size:13px}
 .wx .rr span.hit{color:var(--good)}
+#fadd{position:fixed;inset:0;z-index:66;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+#fadd.on{display:flex}
+.fa-num{flex:1;display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+.fa-num input,.f-in{width:100%;font:inherit;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px}
+.f-ring{display:flex;gap:16px;align-items:center}
+.f-ring svg{width:120px;height:120px;flex:none}
+.f-meal{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.f-meal:first-of-type{border-top:0;margin-top:0}
+.f-item{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:15px}
+.f-item .x{padding:4px 8px;background:none;color:var(--muted);font-size:18px}
+.f-day{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.f-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.f-grid div{background:var(--card2);border-radius:12px;padding:10px;text-align:center}
+.f-grid b{display:block;font-size:18px}
+.f-grid span{font-size:11px;color:var(--muted)}
+.f-opt{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.f-form label.lbl{display:block;font-size:13px;color:var(--muted);margin-top:14px}
+.ch-wrap{position:relative}
+.ch-wrap svg{width:100%;height:auto;display:block;touch-action:pan-y}
 #pick{position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
 #pick.on{display:flex}
 .pk-sheet{background:var(--card);width:100%;max-width:560px;height:88vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;padding:16px 16px calc(12px + env(safe-area-inset-bottom))}
@@ -291,6 +310,8 @@ h2 .ico{margin-right:6px;color:var(--accent)}
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
     <symbol id="i-watch" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 6l1-4h4l1 4M9 18l1 4h4l1-4M12 10v2l1.5 1.5"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M12 7.5c-1.6-1.4-5.2-1.7-6.6 1S5 15.5 7 18.5s3.6 3 5 2c1.4 1 3 1 5-2s2.1-7.4.6-10S13.6 6.1 12 7.5z"/><path d="M12 7.5c0-2.2 1-3.7 3-4.5"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M7.5 11a4.5 4.5 0 0 1 9 0z"/><path d="M12 11l1.6-2.4"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
@@ -396,6 +417,12 @@ h2 .ico{margin-right:6px;color:var(--accent)}
 </section>
 
 <!-- GEAR / SETTINGS -->
+<!-- FOOD -->
+<section id="v-food" class="view">
+  <h1>Food</h1>
+  <div id="food-box"></div>
+</section>
+
 <!-- QUIT -->
 <section id="v-quit" class="view">
   <h1>Quit Zyn</h1>
@@ -446,6 +473,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
 <nav>
   <button data-v="today" class="on"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-dumbbell"/></svg></span>Workout</button>
   <button data-v="plan"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg></span>Plan</button>
+  <button data-v="food"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-food"/></svg></span>Food</button>
   <button data-v="quit"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span>Quit</button>
   <button data-v="remind"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-alarm"/></svg></span>Remind</button>
   <button data-v="log"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg></span>Progress</button>
@@ -545,6 +573,24 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   <div class="wrap">
     <div class="row between" style="margin-bottom:12px"><button class="icon-btn" id="ins-close" aria-label="Back to Progress"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg> Progress</button></div>
     <div id="ins-body"></div>
+  </div>
+</div>
+
+<div id="fadd" role="dialog" aria-modal="true" aria-labelledby="fa-title">
+  <div class="pk-sheet">
+    <div class="row between"><div><h2 id="fa-title" style="margin:0">Add food</h2><div class="muted small" id="fa-sub"></div></div>
+      <button class="icon-btn" id="fa-close">Close</button></div>
+    <div class="fa-form">
+      <input id="fa-name" class="pk-search" placeholder="What did you eat?" autocomplete="off">
+      <div class="row" style="gap:8px;margin-top:8px">
+        <label class="fa-num"><span>Calories</span><input id="fa-kcal" type="number" inputmode="numeric" min="0" placeholder="0"></label>
+        <label class="fa-num"><span>Protein g</span><input id="fa-pro" type="number" inputmode="decimal" min="0" placeholder="0"></label>
+        <label class="fa-num"><span>Servings</span><input id="fa-qty" type="number" inputmode="decimal" min="0.25" step="0.25" value="1"></label>
+      </div>
+      <button class="primary block" id="fa-add" style="margin-top:10px">Add</button>
+    </div>
+    <div class="chips scroll" id="fa-tabs" style="margin-top:12px"></div>
+    <div class="pk-list" id="fa-list"></div>
   </div>
 </div>
 
@@ -2076,6 +2122,7 @@ $('#g-stage').addEventListener('pointerup', e=>{
 });
 document.addEventListener('keydown', e=>{
   if(PK && e.key==='Escape') return closePicker();
+  if(FA && e.key==='Escape') return closeFoodAdd();
   if(e.key==='Escape' && $('#ins').classList.contains('on')) return $('#ins').classList.remove('on');
   if(!G) return;
   const k = {ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right'}[e.key];
@@ -2085,7 +2132,7 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('keyup', e=>{ if(G && G.kind==='tunnel' && (e.key==='ArrowLeft' || e.key==='ArrowRight')) G.steer = 0; });
 
-function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); }
+function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); renderFood(); }
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
@@ -2159,7 +2206,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '18 · Workout details';
+const APP_VERSION = '19 · Food';
 
 
 
@@ -2430,6 +2477,302 @@ document.addEventListener('click', e => {
   openEntry(row.dataset.entry);
 });
 document.addEventListener('keydown', e => { if((e.key==='Enter'||e.key===' ') && e.target.matches && e.target.matches('.log-item[data-entry]')){ e.preventDefault(); openEntry(e.target.dataset.entry); } });
+
+/* ================= FOOD / NUTRITION ================= */
+const FSRC = {
+  burke:['Burke et al. 2011, self-monitoring in weight loss: systematic review (J Am Diet Assoc)','https://pubmed.ncbi.nlm.nih.gov/21185970/'],
+  harvey:['Harvey et al. 2019, "Log Often, Lose More" (Obesity)','https://pubmed.ncbi.nlm.nih.gov/30801989/'],
+  raber:['Raber et al. 2021, dietary self-monitoring review (Public Health Nutr)','https://dx.doi.org/10.1017/S136898002100358X'],
+  steinberg:['Steinberg et al. 2015, "Weighing every day matters" (J Acad Nutr Diet)','https://pubmed.ncbi.nlm.nih.gov/25683820/'],
+  hall:['Hall et al. 2011, energy imbalance and bodyweight (Lancet)','https://pubmed.ncbi.nlm.nih.gov/21872751/'],
+  frank:['Frankenfield et al. 2005, resting metabolic rate equations review (J Am Diet Assoc)','https://pubmed.ncbi.nlm.nih.gov/?term=Frankenfield+2005+comparison+of+predictive+equations+for+resting+metabolic+rate'],
+  helms:['Helms et al. 2014, evidence-based nutrition recommendations (JISSN)','https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492'],
+  morton:['Morton et al. 2018, protein and resistance training meta-analysis (Br J Sports Med)','https://pubmed.ncbi.nlm.nih.gov/28698222/'],
+  licht:['Lichtman et al. 1992, self-reported vs actual intake (NEJM)','https://pubmed.ncbi.nlm.nih.gov/1454084/'],
+  guide:['2013 AHA/ACC/TOS obesity guideline, calorie targets','https://pmc.ncbi.nlm.nih.gov/articles/PMC5819889/table/T4'],
+};
+const FSCIENCE = [
+  {t:'Tracking what you eat is one of the strongest habits for weight loss', b:'Across many studies, people who log their food lose more weight than people who don\'t. A 2019 study found the most successful people logged often (3+ times a day) and consistently. Time spent and detail didn\'t matter much: the most successful averaged about 15 minutes a day. Quick, rough logs count.', s:['burke','harvey','raber']},
+  {t:'Weigh yourself daily, but watch the trend', b:'Daily weighers lost more weight and picked up more healthy habits than people who weighed less often, without harm to mood. Your weight can swing 1–3 lb day to day from water, salt and food in your gut, so the app shows a 7-day average trend line. Judge progress by the trend, not one morning.', s:['steinberg']},
+  {t:'Your calorie target starts as an estimate', b:'The app estimates your resting burn with the Mifflin-St Jeor equation, the most accurate of the common formulas. It\'s still often off by 10% or more for any one person, so after 2+ weeks of logging and weigh-ins the app calculates your real maintenance from your own data.', s:['frank']},
+  {t:'Aim to lose 0.5–1% of your body weight a week', b:'Losing faster makes it harder to keep muscle and stick with it. A deficit of about 500 calories a day is a common starting point, which is roughly 1 lb a week at first. Lifting while you diet, which you\'re already doing, helps keep muscle.', s:['helms','guide']},
+  {t:'Weight loss slows down over time, and that\'s normal', b:'The old "3,500 calories = 1 lb" rule works early on but overestimates long-term loss. As you get lighter you burn less, so the same intake produces slower loss. The app updates your target as your trend weight drops, and the data-based maintenance estimate catches the rest.', s:['hall']},
+  {t:'Don\'t go too low', b:'Guidelines for unsupervised dieting suggest about 1,500–1,800 calories a day for men and 1,200–1,500 for women. Going lower without medical supervision isn\'t recommended. The app won\'t set your target below 1,500 (men) or 1,200 (women).', s:['guide']},
+  {t:'Protein protects your muscle', b:'About 1.6 g of protein per kg of body weight a day maxes out muscle gains from lifting, and higher intakes help hold onto muscle while dieting. Protein is also the most filling nutrient. Your protein goal is set from your goal weight.', s:['morton','helms']},
+  {t:'Most people underestimate what they eat', b:'In a classic study, people who said they "couldn\'t lose weight" were eating about 47% more than they reported. Weighing portions for a week or two, logging cooking oils, drinks and bites, and checking labels makes your numbers much more accurate. If your data-based maintenance comes out far below the formula, missed logging is the usual reason.', s:['licht']},
+  {t:'Don\'t eat back your workout calories', b:'Your target already includes your activity level, so you don\'t need to add exercise calories on top. Watches and machines often overestimate calories burned. Use the activity setting instead and let the weight trend tell you if you need to adjust.', s:[]},
+];
+const COMMON_FOODS = [
+  ['Eggs (1 large)',72,6],['Egg whites (½ cup)',63,13],['Greek yogurt, nonfat (170 g)',100,17],['Chicken breast, cooked (4 oz)',187,35],
+  ['Ground beef 90% lean, cooked (4 oz)',245,28],['Steak, sirloin, cooked (4 oz)',220,33],['Salmon, cooked (4 oz)',233,25],['Tuna in water (1 can)',120,26],
+  ['Turkey deli meat (2 oz)',60,10],['Protein shake (1 scoop whey)',120,24],['Protein bar',200,20],['Cottage cheese, low-fat (½ cup)',90,12],
+  ['Milk, 2% (1 cup)',122,8],['Cheddar cheese (1 oz)',114,7],['Tofu, firm (½ cup)',180,20],['Bacon (2 slices)',90,6],
+  ['White rice, cooked (1 cup)',205,4],['Brown rice, cooked (1 cup)',216,5],['Pasta, cooked (1 cup)',220,8],['Bread (1 slice)',80,3],
+  ['Bagel (1 medium)',280,10],['Oatmeal, cooked (1 cup)',166,6],['Flour tortilla (8 in)',140,4],['Potato, baked (1 medium)',161,4],
+  ['Sweet potato (1 medium)',112,2],['Cereal (1 cup)',120,2],['Banana',105,1],['Apple',95,0],['Orange',62,1],['Berries (1 cup)',85,1],['Grapes (1 cup)',104,1],
+  ['Peanut butter (2 tbsp)',190,7],['Almonds (1 oz)',164,6],['Avocado (½)',120,2],['Olive oil (1 tbsp)',119,0],['Butter (1 tbsp)',102,0],
+  ['Salad greens (2 cups)',15,1],['Broccoli, cooked (1 cup)',55,4],['Mixed vegetables (1 cup)',80,3],['Salad dressing (2 tbsp)',140,0],
+  ['Cheeseburger, fast food',300,15],['Large burger, fast food',550,25],['Fries (medium)',365,4],['Chicken nuggets (6 pc)',270,14],
+  ['Pizza (1 slice, 14 in cheese)',285,12],['Burrito, restaurant size',950,45],['Turkey sub (6 in)',300,18],['Chips (1 oz)',150,2],
+  ['Chocolate bar',230,3],['Cookie',150,2],['Ice cream (½ cup)',140,2],['Donut',250,3],
+  ['Coffee, black',2,0],['Latte, 2% (16 oz)',190,13],['Soda (12 oz)',150,0],['Beer (12 oz)',150,2],['Light beer (12 oz)',100,1],
+  ['Wine (5 oz)',125,0],['Orange juice (8 oz)',110,2],['Sports drink (20 oz)',140,0],['Energy drink (16 oz)',210,0],
+];
+const ACTIVITY = [[1.2,'Mostly sitting','Desk job, little walking'],[1.375,'Lightly active','Workouts 1–3 days a week'],[1.55,'Active','Workouts 3–5 days a week'],[1.725,'Very active','Hard training most days or a physical job']];
+const PACES = [[0,'Maintain'],[0.5,'0.5 lb/wk'],[1,'1 lb/wk'],[1.5,'1.5 lb/wk'],[2,'2 lb/wk']];
+const MEALS = [['b','Breakfast'],['l','Lunch'],['d','Dinner'],['s','Snacks']];
+let FV = {tab:'today', day:null, setup:null}; // view state
+const FD = () => (S.food = S.food || {prof:null, days:{}, wt:{}, recent:[]});
+const addDays = (k, n) => { const d = new Date(k+'T12:00'); d.setDate(d.getDate()+n); return dkey(d); };
+function dayTotals(k){ const items = FD().days[k] || []; return {kcal: items.reduce((a,x)=>a+x.k,0), p: items.reduce((a,x)=>a+(x.p||0),0), n: items.length}; }
+function trendSeries(){
+  const W = FD().wt, keys = Object.keys(W).sort();
+  return keys.map(k => { const lo = addDays(k,-6), win = keys.filter(x => x>=lo && x<=k); return {k, w:W[k], t: win.reduce((a,x)=>a+W[x],0)/win.length}; });
+}
+function curWeight(){ const t = trendSeries(); return t.length ? t[t.length-1].t : (FD().prof ? FD().prof.lb : null); }
+function slopePerDay(days){ // linear regression of weigh-ins over the last N days, lb/day
+  const W = FD().wt, since = addDays(dkey(), -days), pts = Object.keys(W).filter(k=>k>=since).sort().map(k=>[new Date(k+'T12:00')/864e5, W[k]]);
+  if(pts.length < 4 || pts[pts.length-1][0]-pts[0][0] < 7) return null;
+  const n = pts.length, mx = pts.reduce((a,p)=>a+p[0],0)/n, my = pts.reduce((a,p)=>a+p[1],0)/n;
+  const num = pts.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0), den = pts.reduce((a,p)=>a+(p[0]-mx)**2,0);
+  return den ? num/den : null;
+}
+function bmr(pr, lb){ const kg = lb/2.2046, cm = pr.htIn*2.54; return 10*kg + 6.25*cm - 5*pr.age + (pr.sex==='f' ? -161 : 5); }
+function adaptiveTDEE(){
+  const F = FD(), since = addDays(dkey(), -28), today = dkey();
+  const logged = Object.keys(F.days).filter(k => k>=since && k<today && dayTotals(k).kcal > 0);
+  const sl = slopePerDay(28);
+  if(logged.length < 10 || sl == null) return {ready:false, logged:logged.length, weighs:Object.keys(F.wt).filter(k=>k>=since).length};
+  const avg = logged.reduce((a,k)=>a+dayTotals(k).kcal,0)/logged.length;
+  return {ready:true, tdee: Math.round((avg - sl*3500)/10)*10, avg: Math.round(avg), slopeWk: sl*7, logged:logged.length};
+}
+function plan(){
+  const pr = FD().prof; if(!pr) return null;
+  const lb = curWeight() || pr.lb, formula = bmr(pr, lb) * pr.act, ad = adaptiveTDEE();
+  const tdee = pr.useData && ad.ready ? ad.tdee : formula;
+  const maxRate = lb * 0.01, rate = pr.goalLb < lb ? pr.rate : 0;
+  const floor = pr.sex==='f' ? 1200 : 1500, raw = tdee - rate*500;
+  const target = Math.round(Math.max(floor, raw)/10)*10;
+  return {lb, formula: Math.round(formula/10)*10, tdee: Math.round(tdee/10)*10, target, floored: raw < floor, fast: rate > maxRate, maxRate,
+          protein: Math.round(pr.goalLb * 0.73), ad, rate};
+}
+function renderFood(){
+  const box = $('#food-box'); if(!box) return;
+  const F = FD();
+  if(!F.prof || FV.setup){ box.innerHTML = foodSetup(); return; }
+  if(!FV.day) FV.day = dkey();
+  const tabs = `<div class="chips" style="margin-bottom:12px">${[['today','Today'],['progress','Progress'],['science','Science']].map(([k,l])=>`<button class="chip ${FV.tab===k?'on':''}" data-ftab="${k}">${l}</button>`).join('')}</div>`;
+  box.innerHTML = tabs + (FV.tab==='today' ? foodToday() : FV.tab==='progress' ? foodProgress() : foodScience());
+  wireChart();
+}
+function foodSetup(){
+  const F = FD(), d = FV.setup || (FV.setup = F.prof ? {...F.prof, ft:Math.floor(F.prof.htIn/12), inch:F.prof.htIn%12} : {sex:'m', age:'', ft:5, inch:10, lb:'', goalLb:'', act:1.375, rate:1});
+  const ok = d.age>0 && d.lb>0 && d.goalLb>0 && d.ft>0;
+  const opt = (k, v, l, sub) => `<button class="chip ${String(d[k])===String(v)?'on':''}" data-fset="${k}" data-v="${v}">${l}${sub?`<span class="muted small" style="display:block;font-weight:400">${sub}</span>`:''}</button>`;
+  return `<div class="card f-form"><h2>${ICO('food')} ${F.prof?'Edit your numbers':'Set up calorie tracking'}</h2>
+    <p class="muted small">Used to estimate your calorie needs. Everything stays on this phone.</p>
+    <label class="lbl">Sex (for the metabolism formula)</label><div class="f-opt">${opt('sex','m','Male')}${opt('sex','f','Female')}</div>
+    <div class="row" style="gap:8px"><label class="lbl" style="flex:1">Age<input class="f-in" data-fin="age" type="number" inputmode="numeric" value="${d.age}"></label>
+      <label class="lbl" style="flex:1">Height ft<input class="f-in" data-fin="ft" type="number" inputmode="numeric" value="${d.ft}"></label>
+      <label class="lbl" style="flex:1">in<input class="f-in" data-fin="inch" type="number" inputmode="numeric" value="${d.inch}"></label></div>
+    <div class="row" style="gap:8px"><label class="lbl" style="flex:1">Weight now (lb)<input class="f-in" data-fin="lb" type="number" inputmode="decimal" value="${d.lb}"></label>
+      <label class="lbl" style="flex:1">Goal weight (lb)<input class="f-in" data-fin="goalLb" type="number" inputmode="decimal" value="${d.goalLb}"></label></div>
+    <label class="lbl">Activity (outside of planned workouts counts too)</label><div class="f-opt">${ACTIVITY.map(([v,l,sub])=>opt('act',v,l,sub)).join('')}</div>
+    <label class="lbl">Pace</label><div class="f-opt">${PACES.map(([v,l])=>opt('rate',v,l)).join('')}</div>
+    <div id="f-preview">${setupPreview(d)}</div>
+    <button class="primary block" id="f-save" style="margin-top:14px" ${ok?'':'disabled'}>${F.prof?'Save':'Start tracking'}</button>
+    ${F.prof?`<button class="block ghost" id="f-cancel" style="margin-top:8px">Cancel</button>`:''}
+  </div>`;
+}
+function setupPreview(d){
+  const ok = d.age>0 && d.lb>0 && d.goalLb>0 && d.ft>0;
+  let preview = '';
+  if(ok){
+    const pr = {...d, htIn: (+d.ft)*12 + (+d.inch||0)}, t = bmr(pr, +d.lb)*d.act, rate = +d.goalLb < +d.lb ? d.rate : 0, floor = d.sex==='f'?1200:1500;
+    const tgt = Math.round(Math.max(floor, t - rate*500)/10)*10, weeks = rate ? Math.ceil((d.lb-d.goalLb)/rate) : 0;
+    preview = `<div class="note"><b>Your starting numbers</b><br>Maintenance (estimate): <b>${Math.round(t/10)*10}</b> cal/day<br>Daily target: <b>${tgt}</b> cal · protein <b>${Math.round(d.goalLb*0.73)} g</b>
+      ${rate ? `<br>${d.lb-d.goalLb} lb to go at ${rate} lb/week ≈ <b>${weeks} weeks</b> (real loss usually slows over time)` : ''}
+      ${rate > d.lb*0.01 ? `<br><span style="color:var(--warn)">That pace is over 1% of your body weight a week. Slower helps you keep muscle.</span>` : ''}
+      ${t - rate*500 < floor ? `<br><span style="color:var(--warn)">Capped at ${floor} cal, the lowest recommended without medical supervision.</span>` : ''}</div>`;
+  }
+  return preview;
+}
+function ring(eaten, target){
+  const r = 50, c = 2*Math.PI*r, f = Math.min(1, eaten/target), over = eaten > target;
+  return `<svg viewBox="0 0 120 120" role="img" aria-label="${eaten} of ${target} calories"><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--card2)" stroke-width="12"/>
+    <circle cx="60" cy="60" r="${r}" fill="none" stroke="${over?'var(--warn)':'var(--accent)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 60 60)"/>
+    <text x="60" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="var(--text)">${Math.abs(target-eaten)}</text>
+    <text x="60" y="76" text-anchor="middle" font-size="11" fill="var(--muted)">${over?'over':'left'}</text></svg>`;
+}
+function foodToday(){
+  const F = FD(), P = plan(), k = FV.day, t = dayTotals(k), items = F.days[k] || [], isToday = k===dkey();
+  const label = isToday ? 'Today' : k===addDays(dkey(),-1) ? 'Yesterday' : new Date(k+'T12:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+  const pf = Math.min(100, t.p/P.protein*100);
+  return `<div class="f-day"><button class="icon-btn" data-fday="-1" aria-label="Previous day">‹</button><b>${label}</b><button class="icon-btn" data-fday="1" aria-label="Next day" ${isToday?'disabled':''}>›</button></div>
+  <div class="card"><div class="f-ring">${ring(t.kcal, P.target)}<div style="flex:1">
+      <div class="muted small">Eaten</div><div style="font-size:26px;font-weight:800">${t.kcal} <span class="muted small" style="font-weight:400">/ ${P.target} cal</span></div>
+      <div class="muted small" style="margin-top:8px">Protein ${Math.round(t.p)} / ${P.protein} g</div>
+      <div class="track" style="height:8px;border-radius:6px;background:var(--card2);margin-top:4px;overflow:hidden"><div style="height:100%;width:${pf}%;background:var(--good);border-radius:0 4px 4px 0"></div></div>
+    </div></div>
+    <div class="row between" style="margin-top:14px;gap:10px"><label for="f-wt">${ICO('scale')} Weigh-in ${isToday?'today':''}</label>
+      <div class="row" style="gap:6px"><input id="f-wt" class="f-in" style="width:96px" type="number" inputmode="decimal" step="0.1" placeholder="lb" value="${F.wt[k]??''}"><span class="muted small">lb</span></div></div>
+    <p class="muted small" style="margin:6px 0 0">Best: same time each morning, after the bathroom, before eating.</p>
+  </div>
+  <div class="card">${MEALS.map(([m,l])=>{ const its = items.map((x,i)=>[x,i]).filter(([x])=>x.m===m), sub = its.reduce((a,[x])=>a+x.k,0);
+    return `<div class="f-meal"><div class="row between"><b>${l}</b><span class="muted small">${sub?sub+' cal':''}</span></div>
+      ${its.map(([x,i])=>`<div class="f-item"><div style="flex:1">${esc(x.n)}${x.q&&x.q!==1?` <span class="muted small">×${x.q}</span>`:''}</div><span class="muted small">${x.p?Math.round(x.p)+'g · ':''}${x.k}</span><button class="x" data-fdel="${i}" aria-label="Remove ${esc(x.n)}">×</button></div>`).join('')}
+      <button class="icon-btn" data-fadd="${m}" style="margin-top:4px">${ICO('plus')} Add</button></div>`; }).join('')}</div>
+  ${P.fast || P.floored ? `<div class="note">${P.floored?`Your target is capped at ${P.target} cal, the lowest recommended without medical supervision. `:''}${P.fast?`Your pace is over 1% of body weight a week (${P.maxRate.toFixed(1)} lb). Consider a slower pace to keep muscle.`:''}</div>` : ''}
+  <p class="muted small" style="text-align:center">Target ${P.target} cal = maintenance ~${P.tdee}${P.rate?` − ${P.rate*500} for ${P.rate} lb/week`:''}${FD().prof.useData&&P.ad.ready?' (from your data)':''}. <button class="icon-btn" id="f-edit" style="padding:4px 8px;font-size:12px">Edit</button></p>`;
+}
+function lineChart(id, pts, opts){
+  // pts: [{x(day number), y, y2?, label}] ; draws dots (y) and a line (y2)
+  if(pts.length < 2) return `<p class="muted small">Log at least 2 weigh-ins to see your chart.</p>`;
+  const W = 320, H = 170, pl = 34, pb = 20, pt = 10;
+  const ys = pts.flatMap(p=>[p.y, p.y2]).concat(opts.goal!=null&&opts.showGoal?[opts.goal]:[]).filter(v=>v!=null);
+  let lo = Math.floor(Math.min(...ys)-1), hi = Math.ceil(Math.max(...ys)+1);
+  const x0 = pts[0].x, x1 = Math.max(pts[pts.length-1].x, x0+1);
+  const X = x => pl + (W-pl-6)*(x-x0)/(x1-x0), Y = v => pt + (H-pt-pb)*(1-(v-lo)/(hi-lo));
+  const ticks = [lo, (lo+hi)/2, hi].map(v=>`<text x="${pl-5}" y="${Y(v)+3}" text-anchor="end" font-size="9" fill="var(--muted)">${Math.round(v)}</text><line x1="${pl}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width=".5"/>`).join('');
+  const goal = opts.goal!=null && opts.goal>=lo && opts.goal<=hi ? `<line x1="${pl}" x2="${W-6}" y1="${Y(opts.goal)}" y2="${Y(opts.goal)}" stroke="var(--good)" stroke-dasharray="4 4"/><text x="${W-8}" y="${Y(opts.goal)-4}" text-anchor="end" font-size="9" fill="var(--good)">goal ${opts.goal}</text>` : '';
+  const line = pts.filter(p=>p.y2!=null).map((p,i)=>`${i?'L':'M'}${X(p.x).toFixed(1)},${Y(p.y2).toFixed(1)}`).join('');
+  const dots = pts.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="2.5" fill="var(--muted)" opacity=".7"/>`).join('');
+  const xl = [pts[0], pts[pts.length-1]].map((p,i)=>`<text x="${X(p.x)}" y="${H-5}" text-anchor="${i?'end':'start'}" font-size="9" fill="var(--muted)">${p.short}</text>`).join('');
+  const geo = {W,H,pl,pt,pb,x0,x1,lo,hi};
+  return `<div class="ch-wrap" data-chart='${JSON.stringify({geo, pts:pts.map(p=>[p.x,p.y,p.y2,p.label])})}'>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria}">${ticks}${goal}${dots}<path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>${xl}
+      <line class="cx" x1="0" x2="0" y1="${pt}" y2="${H-pb}" stroke="var(--text)" opacity="0"/><circle class="cd" r="4" fill="var(--accent)" stroke="var(--card)" stroke-width="2" opacity="0"/></svg>
+    <div class="hr-tip"></div></div>`;
+}
+function wireChart(){
+  document.querySelectorAll('#food-box .ch-wrap').forEach(el => {
+    const {geo:g, pts} = JSON.parse(el.dataset.chart), svg = el.querySelector('svg'), tip = el.querySelector('.hr-tip');
+    const X = x => g.pl + (g.W-g.pl-6)*(x-g.x0)/(g.x1-g.x0), Y = v => g.pt + (g.H-g.pt-g.pb)*(1-(v-g.lo)/(g.hi-g.lo));
+    const move = e => { const r = svg.getBoundingClientRect(), sx = (e.clientX-r.left)*g.W/r.width;
+      let b = pts[0]; for(const p of pts) if(Math.abs(X(p[0])-sx) < Math.abs(X(b[0])-sx)) b = p;
+      const px = X(b[0]), py = Y(b[2]!=null?b[2]:b[1]);
+      el.querySelector('.cx').setAttribute('x1',px); el.querySelector('.cx').setAttribute('x2',px); el.querySelector('.cx').setAttribute('opacity',.35);
+      const d = el.querySelector('.cd'); d.setAttribute('cx',px); d.setAttribute('cy',py); d.setAttribute('opacity',1);
+      tip.style.display='block'; tip.style.left = Math.min(80, Math.max(20, px/g.W*100))+'%'; tip.textContent = b[3]; };
+    svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
+    svg.addEventListener('pointerleave', () => { tip.style.display='none'; el.querySelector('.cd').setAttribute('opacity',0); el.querySelector('.cx').setAttribute('opacity',0); });
+  });
+}
+function calChart(days, target){
+  const W = 320, H = 140, pl = 30, pb = 20, pt = 12, max = Math.max(target*1.25, ...days.map(d=>d.kcal))*1.05, bw = (W-pl)/days.length;
+  const Y = v => pt + (H-pt-pb)*(1-v/max);
+  const bars = days.map((d,i)=>{ const x = pl+i*bw+4, h = (H-pb)-Y(d.kcal), w = bw-8, over = d.kcal > target*1.05;
+    return `<g><title>${d.label}: ${d.kcal ? d.kcal+' cal' : 'not logged'}</title>${d.kcal?`<path d="M${x},${H-pb} v${-(h-4)} a4,4 0 0 1 4,-4 h${w-8} a4,4 0 0 1 4,4 v${h-4} z" fill="${over?'var(--warn)':'var(--accent)'}"/>`:`<text x="${x+w/2}" y="${H-pb-4}" text-anchor="middle" font-size="9" fill="var(--muted)">–</text>`}
+      <text x="${x+w/2}" y="${H-6}" text-anchor="middle" font-size="9" fill="var(--muted)">${d.short}</text></g>`; }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Calories eaten, last 7 days" style="width:100%;height:auto;display:block">
+    <line x1="${pl}" x2="${W}" y1="${H-pb}" y2="${H-pb}" stroke="var(--line)"/>${bars}
+    <line x1="${pl}" x2="${W}" y1="${Y(target)}" y2="${Y(target)}" stroke="var(--good)" stroke-dasharray="4 4"/><text x="${pl-4}" y="${Y(target)+3}" text-anchor="end" font-size="9" fill="var(--good)">${target}</text></svg>`;
+}
+function foodProgress(){
+  const F = FD(), P = plan(), pr = F.prof, T = trendSeries(), today = dkey();
+  const since = addDays(today, -89), Ts = T.filter(p=>p.k>=since);
+  const pts = Ts.map(p=>{ const d = new Date(p.k+'T12:00'); return {x:Math.round(d/864e5), y:p.w, y2:+p.t.toFixed(1), short:d.toLocaleDateString(undefined,{month:'short',day:'numeric'}),
+    label:`${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${p.w} lb · trend ${p.t.toFixed(1)}`}; });
+  const now = curWeight(), change = now!=null ? now - pr.lb : 0, sl = slopePerDay(21), wk = sl!=null ? sl*7 : null;
+  const toGo = now!=null ? now - pr.goalLb : null;
+  let eta = '';
+  if(toGo > 0.5 && wk != null && wk < -0.05){ const d = new Date(); d.setDate(d.getDate() + Math.round(toGo/(-wk)*7)); eta = d.toLocaleDateString(undefined,{month:'short',day:'numeric',year: d.getFullYear()!==new Date().getFullYear()?'numeric':undefined}); }
+  const last7 = []; for(let i=6;i>=0;i--){ const k = addDays(today,-i), d = new Date(k+'T12:00'); last7.push({k, kcal:dayTotals(k).kcal, short: i?DAYS[d.getDay()]:'Today', label:d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}); }
+  const logged7 = last7.filter(d=>d.kcal>0), avg7 = logged7.length ? Math.round(logged7.reduce((a,d)=>a+d.kcal,0)/logged7.length) : 0;
+  let streak = 0; for(let k = dayTotals(today).n ? today : addDays(today,-1); dayTotals(k).n; k = addDays(k,-1)) streak++;
+  const weighs7 = Object.keys(F.wt).filter(k=>k>addDays(today,-7)).length;
+  const ad = P.ad;
+  return `<div class="card"><h2>Weight</h2>
+    <div class="f-grid"><div><b>${now!=null?now.toFixed(1):'–'}</b><span>trend now</span></div><div><b style="color:${change<=0?'var(--good)':'var(--warn)'}">${change>0?'+':''}${change.toFixed(1)}</b><span>since start (${pr.lb})</span></div><div><b>${toGo!=null&&toGo>0?toGo.toFixed(1):'0'}</b><span>lb to goal</span></div></div>
+    <div class="f-grid"><div><b>${wk!=null?(wk>0?'+':'')+wk.toFixed(1):'–'}</b><span>lb / week (3-wk trend)</span></div><div><b>${pr.rate?'-'+pr.rate:'0'}</b><span>goal pace</span></div><div><b style="font-size:15px">${eta||(toGo<=0.5&&now!=null?'Reached':'–')}</b><span>projected goal</span></div></div>
+    <div style="margin-top:12px">${lineChart('wt', pts, {goal:pr.goalLb, showGoal:false, aria:'Weight: daily weigh-ins as dots, 7-day trend as a line'})}</div>
+    <p class="muted small">Dots are daily weigh-ins. The line is your 7-day average. Touch the chart for details.${wk==null?' The weekly rate shows after a week of weigh-ins.':''}</p>
+  </div>
+  <div class="card"><h2>Calories, last 7 days</h2>
+    <div class="f-grid"><div><b>${avg7||'–'}</b><span>avg / logged day</span></div><div><b>${P.target}</b><span>target</span></div><div><b>${logged7.length}/7</b><span>days logged</span></div></div>
+    <div style="margin-top:12px">${calChart(last7, P.target)}</div>
+    ${avg7 ? `<p class="muted small">${avg7 <= P.target*1.03 ? `${ICO('check')} On target. About ${Math.max(0,P.tdee-avg7)} cal/day under your maintenance estimate.` : `About ${avg7-P.target} cal/day over target on logged days.`}</p>` : ''}
+  </div>
+  <div class="card"><h2>Habits that predict success</h2>
+    <div class="fun">${ICO('food')}<div><b>${streak} day${streak===1?'':'s'}</b> logging in a row. People who log consistently lose the most weight.</div></div>
+    <div class="fun">${ICO('scale')}<div><b>${weighs7}/7</b> weigh-ins this week. Daily weighing is linked to more weight loss.</div></div>
+  </div>
+  <div class="card"><h2>Your real maintenance</h2>
+    ${ad.ready ? `<p>Based on your last 4 weeks (${ad.logged} logged days, avg ${ad.avg} cal, weight trend ${ad.slopeWk>0?'+':''}${ad.slopeWk.toFixed(1)} lb/week), your maintenance is about <b>${ad.tdee} cal/day</b>. The formula estimated ${P.formula}.</p>
+      ${ad.tdee < P.formula*0.8 ? `<p class="muted small">That's much lower than the formula. Missed logging (oils, drinks, bites) is the most common reason, so try logging everything for a week before trusting it.</p>` : ''}
+      <button class="block ${pr.useData?'':'primary'}" id="f-usedata">${pr.useData?'Go back to the formula estimate':'Use my data for my target'}</button>`
+    : `<p class="muted">After about 2 weeks of logging food and weighing in, the app works out your actual maintenance from your own numbers. This is more accurate than any formula.</p>
+      <p class="muted small">So far in the last 4 weeks: ${ad.logged}/10 logged days · ${ad.weighs} weigh-ins (need a week or more of them).</p>`}
+  </div>`;
+}
+function foodScience(){
+  return `<p class="muted small" style="margin-top:0">What research says about tracking food and losing weight, and how this tab uses it. Tap a card to read it.</p>` +
+    FSCIENCE.map(x=>`<details class="sci"><summary>${x.t}</summary><p>${x.b}</p>${x.s.map(k=>`<a href="${FSRC[k][1]}" target="_blank" rel="noopener">${ICO('doc')} ${FSRC[k][0]}</a>`).join('')}</details>`).join('') +
+    `<p class="muted small" style="margin-top:12px">This is general information, not medical advice. If you have a medical condition, are on medication, or have a history of disordered eating, check with a doctor or dietitian before dieting.</p>`;
+}
+/* --- add-food sheet --- */
+let FA = null; // {meal, tab, q}
+function openFoodAdd(meal){
+  FA = {meal, tab: FD().recent.length ? 'recent' : 'common', q:''};
+  $('#fa-name').value = ''; $('#fa-kcal').value = ''; $('#fa-pro').value = ''; $('#fa-qty').value = 1;
+  $('#fa-title').textContent = 'Add to ' + MEALS.find(m=>m[0]===meal)[1];
+  $('#fadd').classList.add('on'); renderFoodAdd();
+}
+function closeFoodAdd(){ FA = null; $('#fadd').classList.remove('on'); }
+function renderFoodAdd(){
+  if(!FA) return;
+  const F = FD(), q = FA.q.trim().toLowerCase();
+  $('#fa-sub').textContent = 'Type it in, or tap a food below. Servings multiplies whatever you add.';
+  $('#fa-tabs').innerHTML = [['recent','Recent'],['common','Common foods']].map(([k,l])=>`<button class="chip ${FA.tab===k&&!q?'on':''}" data-fat="${k}">${l}</button>`).join('');
+  const recent = F.recent.map(r=>[r.n,r.k,r.p]), pool = q ? [...recent, ...COMMON_FOODS.filter(c=>!recent.some(r=>r[0]===c[0]))].filter(f=>f[0].toLowerCase().includes(q)) : FA.tab==='recent' ? recent : COMMON_FOODS;
+  $('#fa-list').innerHTML = pool.length ? pool.map(([n,k,p])=>`<button class="pk-item" data-fan="${esc(n)}" data-fak="${k}" data-fap="${p||0}"><div class="row between"><span class="name">${esc(n)}</span><span class="muted">${k} cal</span></div>${p?`<div class="muted small">${p} g protein</div>`:''}</button>`).join('')
+    : `<p class="muted" style="text-align:center;margin-top:20px">${FA.tab==='recent'&&!q?'Foods you add show up here for one-tap logging.':'No match. Type the calories above to add it.'}</p>`;
+}
+function addFood(n, k, p){
+  const F = FD(), qty = Math.max(0.25, parseFloat($('#fa-qty').value) || 1);
+  if(!n || !(k >= 0)) return;
+  const item = {n, k: Math.round(k*qty), p: Math.round((p||0)*qty*10)/10, m: FA.meal, ts: Date.now()};
+  if(qty !== 1) item.q = qty;
+  (F.days[FV.day] = F.days[FV.day] || []).push(item);
+  F.recent = [{n, k:Math.round(k), p:p||0}, ...F.recent.filter(r=>r.n!==n)].slice(0, 30);
+  save(); closeFoodAdd(); renderFood();
+}
+$('#fa-close').onclick = closeFoodAdd;
+$('#fadd').addEventListener('click', e => {
+  if(e.target.id==='fadd') return closeFoodAdd();
+  const t = e.target.closest('[data-fat]'); if(t){ FA.tab = t.dataset.fat; FA.q=''; $('#fa-name').value=''; renderFoodAdd(); return; }
+  const it = e.target.closest('[data-fan]'); if(it) addFood(it.dataset.fan, +it.dataset.fak, +it.dataset.fap);
+});
+$('#fa-name').addEventListener('input', e => { FA.q = e.target.value; renderFoodAdd(); });
+$('#fa-add').onclick = () => {
+  const n = $('#fa-name').value.trim() || 'Quick add', k = parseFloat($('#fa-kcal').value);
+  if(!(k >= 0)){ $('#fa-kcal').focus(); return; }
+  addFood(n, k, parseFloat($('#fa-pro').value) || 0);
+};
+/* --- tab events --- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('#food-box [data-ftab],#food-box [data-fday],#food-box [data-fadd],#food-box [data-fdel],#food-box [data-fset],#f-save,#f-cancel,#f-edit,#f-usedata');
+  if(!t) return;
+  const F = FD();
+  if(t.dataset.ftab){ FV.tab = t.dataset.ftab; }
+  else if(t.dataset.fday){ const n = addDays(FV.day, +t.dataset.fday); if(n <= dkey()) FV.day = n; }
+  else if(t.dataset.fadd){ openFoodAdd(t.dataset.fadd); return; }
+  else if(t.dataset.fdel!==undefined){ F.days[FV.day].splice(+t.dataset.fdel, 1); if(!F.days[FV.day].length) delete F.days[FV.day]; save(); }
+  else if(t.dataset.fset){ const v = t.dataset.v; FV.setup[t.dataset.fset] = isNaN(v) ? v : +v; }
+  else if(t.id==='f-edit'){ FV.setup = null; FV.setup = {...F.prof, ft:Math.floor(F.prof.htIn/12), inch:F.prof.htIn%12}; }
+  else if(t.id==='f-cancel'){ FV.setup = null; }
+  else if(t.id==='f-usedata'){ F.prof.useData = !F.prof.useData; save(); }
+  else if(t.id==='f-save'){
+    const d = FV.setup, pr = {sex:d.sex, age:+d.age, htIn:(+d.ft)*12+(+d.inch||0), lb:+d.lb, goalLb:+d.goalLb, act:+d.act, rate:+d.rate, start: F.prof ? F.prof.start : dkey(), useData: F.prof ? !!F.prof.useData : false};
+    if(!F.prof && !F.wt[dkey()]) F.wt[dkey()] = pr.lb;
+    F.prof = pr; FV.setup = null; save();
+  }
+  renderFood(); if(t.dataset.ftab || t.id==='f-save') window.scrollTo(0,0);
+});
+document.addEventListener('input', e => { const t = e.target.closest('#food-box [data-fin]'); if(!t) return; FV.setup[t.dataset.fin] = t.value;
+  const d = FV.setup; $('#f-preview').innerHTML = setupPreview(d); $('#f-save').disabled = !(d.age>0 && d.lb>0 && d.goalLb>0 && d.ft>0); });
+document.addEventListener('change', e => { if(e.target.id !== 'f-wt') return; const v = parseFloat(e.target.value), F = FD();
+  if(v >= 50 && v <= 700) F.wt[FV.day] = Math.round(v*10)/10; else delete F.wt[FV.day]; save(); renderFood(); });
 
 /* ================= INSIGHTS (Progress → Your body report) ================= */
 const MUSCLES = [['Legs','Legs & glutes'],['Push','Chest & shoulders'],['Pull','Back'],['Arms','Arms'],['Core','Core']];
