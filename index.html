@@ -151,6 +151,33 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 /* QUIT */
 #sos{position:fixed;inset:0;background:var(--bg);z-index:55;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));overflow:auto}
 #sos.on{display:flex}
+#ins{position:fixed;inset:0;background:var(--bg);z-index:56;display:none;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+#ins.on{display:block}
+#ins .wrap{max-width:560px;margin:0 auto}
+.ins-hero{border-radius:var(--r);padding:18px;background:linear-gradient(135deg,var(--accent),#e2471b);color:#fff}
+.ins-hero .big{font-size:44px;font-weight:800;line-height:1}
+.ins-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.ins-grid div{background:rgba(255,255,255,.14);border-radius:12px;padding:10px}
+.ins-grid b{display:block;font-size:22px}
+.ins-grid span{font-size:12px;opacity:.9}
+.fun{background:var(--card2);border-radius:12px;padding:12px;margin-top:10px;display:flex;gap:12px;align-items:center}
+.fun .ico{width:26px;height:26px;color:var(--accent2);flex:none}
+.mbar{margin-top:12px}
+.mbar .row{font-size:14px}
+.mbar .track{height:10px;border-radius:6px;background:var(--card2);margin-top:6px;position:relative;overflow:hidden}
+.mbar .fill{height:100%;border-radius:0 4px 4px 0;background:var(--accent)}
+.mbar .fill.full{background:var(--good)}
+.mbar .goal{position:absolute;top:0;bottom:0;width:2px;background:var(--text);opacity:.5}
+.ben{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.ben:first-of-type{border-top:0}
+.ben .b-ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--card2);color:var(--muted)}
+.ben.on .b-ic{background:var(--good);color:#0f1115}
+.ben:not(.on) .b-t{color:var(--muted)}
+.ben .track{height:6px;border-radius:4px;background:var(--card2);margin-top:6px;overflow:hidden}
+.ben .track i{display:block;height:100%;background:var(--accent)}
+.wk-chart svg{width:100%;height:auto;display:block}
+.ins-open{width:100%;text-align:left;display:block;background:linear-gradient(135deg,#232a36,#1b1f27);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-top:14px}
+
 .q-hero{background:linear-gradient(135deg,#1d6b52,#134a3a);border-radius:var(--r);padding:18px;color:#fff}
 .q-free{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin:4px 0}
 .q-lvl{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:14px}
@@ -339,6 +366,8 @@ h2 .ico{margin-right:6px;color:var(--accent)}
       <div class="stat" style="background:var(--card2)"><b id="s-streak">0</b><span>week streak</span></div>
     </div>
   </div>
+  <button class="ins-open" id="ins-open"><div class="row between"><div><h2 style="margin:0"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg> Your body report</h2>
+    <div class="muted small" id="ins-teaser" style="margin-top:4px">See what your workouts are doing for you</div></div><span style="font-size:22px;color:var(--accent)">›</span></div></button>
   <div class="card"><div class="row between"><h2>Progress photos</h2><span class="muted small" id="ph-count"></span></div>
     <div class="ph-grid" id="gallery" style="margin-top:10px"></div></div>
   <div class="card"><h2>History</h2><div id="history" style="margin-top:8px"></div></div>
@@ -489,6 +518,13 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   <img id="d-photo" alt="Your post-workout photo" style="display:none;width:100%;max-width:320px;max-height:42vh;object-fit:cover;border-radius:16px;margin-top:16px">
   <button class="block" id="d-addphoto" style="max-width:320px;width:100%;margin-top:16px"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg> Add a photo</button>
   <button class="primary block" id="d-ok" style="max-width:320px;margin-top:10px">Nice</button>
+</div>
+
+<div id="ins" role="dialog" aria-modal="true" aria-label="Your body report">
+  <div class="wrap">
+    <div class="row between" style="margin-bottom:12px"><button class="icon-btn" id="ins-close" aria-label="Back to Progress"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg> Progress</button></div>
+    <div id="ins-body"></div>
+  </div>
 </div>
 
 <div id="pick" role="dialog" aria-modal="true" aria-labelledby="pk-title">
@@ -1224,7 +1260,8 @@ function finishWorkout(complete){
   const sessions = P.sessions, done = P.done; P = null;
   if(!complete && mins < 5){ renderAll(); return; }
   const entry = {date:dkey(), ts:Date.now(), mins, type:sessions.join('+'), complete};
-  if(sessions.includes('circuit')){ entry.focus = S.focus; entry.mode = S.mode; }
+  if(sessions.includes('circuit')){ entry.focus = S.focus; entry.mode = S.mode; entry.ex = [...S.circuit.ex]; entry.rounds = rounds(); }
+  if(sessions.includes('cardio')) entry.kEx = [...S.cardio];
   // reps: save what you did and auto-adjust next time's targets
   const notes = [];
   if(Object.keys(done).length){
@@ -2016,6 +2053,7 @@ $('#g-stage').addEventListener('pointerup', e=>{
 });
 document.addEventListener('keydown', e=>{
   if(PK && e.key==='Escape') return closePicker();
+  if(e.key==='Escape' && $('#ins').classList.contains('on')) return $('#ins').classList.remove('on');
   if(!G) return;
   const k = {ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right'}[e.key];
   if(e.key===' ' || k){ e.preventDefault(); if(G.state!=='play') gStart();
@@ -2024,7 +2062,7 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('keyup', e=>{ if(G && G.kind==='tunnel' && (e.key==='ArrowLeft' || e.key==='ArrowRight')) G.steer = 0; });
 
-function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); }
+function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); }
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
@@ -2098,7 +2136,187 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '15 · Timed fix';
+const APP_VERSION = '16 · Insights';
+
+
+/* ================= INSIGHTS (Progress → Your body report) ================= */
+const MUSCLES = [['Legs','Legs & glutes'],['Push','Chest & shoulders'],['Pull','Back'],['Arms','Arms'],['Core','Core']];
+const CAT_MUSCLE = {lower:{Legs:1}, push:{Push:1}, pull:{Pull:1}, arms:{Arms:1}, core:{Core:1}, full:{Legs:.5, Push:.5, Pull:.5}, cardio:{}};
+// Estimated METs (Compendium of Physical Activities ranges). Calories = MET × kg × hours.
+const MET = {circuitTimed:6, circuitReps:4.5, cardio:8, manual:5};
+function loadLb(e){
+  const m = /(\d+)\s*lb DBs/.exec(e.w); if(m) return 2*m[1];
+  const m1 = /(\d+)\s*lb DB/.exec(e.w); return m1 ? +m1[1] : 0;
+}
+function entryStats(l){
+  const out = {sets:{Legs:0,Push:0,Pull:0,Arms:0,Core:0}, reps:0, lbs:0, kcalPerKg:0};
+  const add = (c, n) => Object.entries(CAT_MUSCLE[c]||{}).forEach(([m,f]) => out.sets[m] += f*n);
+  const hasC = /circuit/.test(l.type), hasK = /cardio/.test(l.type);
+  const r = l.rounds || 4, ex = l.ex || (l.focus ? FOCUS[l.focus].pattern.map(c=>({c})) : []);
+  const expected = (hasC ? 6 + r*(ex.length||6) : 0) + (hasK ? 15 : 0);
+  const k = l.complete || !expected ? 1 : Math.min(1, (l.mins||0)/expected);
+  if(hasC){
+    ex.forEach(x => { const e = typeof x==='string' ? byName(x) : x; if(e) add(e.c, r*k); });
+  }
+  if(hasK){
+    if(l.kEx) l.kEx.forEach(n => { const e = byName(n); if(e && e.c==='core') add('core', k); });
+    else add('core', 7*k);
+  }
+  if(l.sets) Object.entries(l.sets).forEach(([n,a]) => {
+    const e = byName(n); if(!e) return;
+    const got = a.filter(x=>x!=null), tot = got.reduce((s,x)=>s+x,0) * (e.side?2:1);
+    out.reps += tot; out.lbs += tot * loadLb(e);
+  });
+  let met = MET.manual;
+  if(hasC && hasK) met = ((l.mode==='reps'?MET.circuitReps:MET.circuitTimed)*(expected-15) + MET.cardio*15)/expected;
+  else if(hasC) met = l.mode==='reps' ? MET.circuitReps : MET.circuitTimed;
+  else if(hasK) met = MET.cardio;
+  out.kcalPerKg = met * (l.mins||0)/60;
+  return out;
+}
+function repGrowth(){
+  const first = {}, best = {};
+  S.log.forEach(l => l.sets && Object.entries(l.sets).forEach(([n,a]) => {
+    const g = a.filter(x=>x!=null); if(!g.length) return;
+    const avg = g.reduce((s,x)=>s+x,0)/g.length;
+    if(!(n in first)) first[n] = {avg, date:l.date};
+    if(!(n in best) || avg > best[n].avg) best[n] = {avg, date:l.date};
+  }));
+  return Object.keys(first).filter(n => best[n].date !== first[n].date && best[n].avg > first[n].avg)
+    .map(n => ({n, from:Math.round(first[n].avg), to:Math.round(best[n].avg), pct:Math.round((best[n].avg/first[n].avg-1)*100)}))
+    .sort((a,b)=>b.pct-a.pct);
+}
+const LB_THINGS = [[300000,'a blue whale'],[25000,'a school bus'],[12000,'an elephant'],[4000,'a car'],[1000,'a grand piano'],[250,'a big refrigerator'],[0,'a golden retriever',70]];
+function lbCompare(lbs){
+  for(const [min,name,w] of LB_THINGS){ if(lbs >= (min||w)){ const per = min||w; const n = lbs/per; return n >= 1.95 ? `${n>=10?Math.round(n):n.toFixed(1)}× the weight of ${name}` : `about the weight of ${name}`; } }
+  return 'a solid start';
+}
+const BENEFITS = [
+  {ic:'flame', t:'Mood lift', d:'A single workout can improve mood and ease anxiety for hours afterward.', need:{n:1}},
+  {ic:'bolt', t:'Your brain is learning the moves', d:'Early strength gains come mostly from your nervous system getting better at recruiting muscle.', need:{n:3}},
+  {ic:'shield', t:'Hit the WHO weekly target', d:'150+ active minutes in a week, linked to lower risk of heart disease, type 2 diabetes and depression.', need:{week150:1}},
+  {ic:'bulb', t:'Better sleep', d:'Regular exercise tends to help people fall asleep faster and sleep more deeply.', need:{n:8}},
+  {ic:'trend', t:'Endurance climbing', d:'Noticeable cardio-fitness gains typically show up after about 4 weeks of regular training.', need:{n:12, weeks:4}},
+  {ic:'dumbbell', t:'Muscle growth measurable', d:'Studies usually detect real muscle growth after about 6–8 weeks of consistent training.', need:{n:18, weeks:6}},
+  {ic:'trophy', t:'Big strength gains', d:'Newer lifters commonly make large strength gains by 12 weeks, along with better blood pressure and blood sugar control.', need:{n:36, weeks:12}},
+  {ic:'check', t:'Habit for life', d:'100 workouts. This is just who you are now.', need:{n:100}},
+];
+function weeklyMins(nWeeks){
+  const ws = weekStart(new Date()), out = [];
+  for(let i=nWeeks-1;i>=0;i--){
+    const a = new Date(ws); a.setDate(a.getDate()-7*i); const b = new Date(a); b.setDate(b.getDate()+7);
+    out.push({start:a, mins:S.log.filter(l=>{const t=new Date(l.date+'T12:00');return t>=a&&t<b;}).reduce((s,l)=>s+(l.mins||0),0)});
+  }
+  return out;
+}
+function weekChart(wks){
+  const W = 320, H = 150, padL = 28, padB = 22, padT = 14, max = Math.max(160, ...wks.map(w=>w.mins)) * 1.1;
+  const bw = (W-padL)/wks.length, y = v => padT + (H-padT-padB)*(1 - v/max);
+  const bars = wks.map((w,i)=>{
+    const x = padL + i*bw + 3, h = Math.max(0, (H-padB) - y(w.mins)), last = i===wks.length-1;
+    const lbl = w.start.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    return `<g><title>Week of ${lbl}: ${w.mins} min</title>
+      <rect x="${padL+i*bw}" y="${padT}" width="${bw}" height="${H-padT-padB}" fill="transparent"/>
+      ${h>0?`<path d="M${x},${H-padB} v${-(h-4)} a4,4 0 0 1 4,-4 h${bw-14} a4,4 0 0 1 4,4 v${h-4} z" fill="var(--accent)" opacity="${last?1:.75}"/>`:''}
+      ${w.mins&&(last||w.mins===Math.max(...wks.map(v=>v.mins)))?`<text x="${x+(bw-6)/2}" y="${y(w.mins)-4}" text-anchor="middle" font-size="10" fill="var(--text)">${w.mins}</text>`:''}
+      <text x="${x+(bw-6)/2}" y="${H-6}" text-anchor="middle" font-size="9" fill="var(--muted)">${last?'This wk':lbl}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Active minutes per week, last ${wks.length} weeks">
+    <line x1="${padL}" x2="${W}" y1="${H-padB}" y2="${H-padB}" stroke="var(--line)"/>
+    <line x1="${padL}" x2="${W}" y1="${y(150)}" y2="${y(150)}" stroke="var(--good)" stroke-dasharray="4 4"/>
+    <text x="${padL-4}" y="${y(150)+3}" text-anchor="end" font-size="9" fill="var(--good)">150</text>
+    ${bars}</svg>`;
+}
+function renderInsights(){
+  const L = S.log, n = L.length, mins = L.reduce((a,l)=>a+(l.mins||0),0);
+  const all = {Legs:0,Push:0,Pull:0,Arms:0,Core:0}, wk = {Legs:0,Push:0,Pull:0,Arms:0,Core:0};
+  let reps = 0, lbs = 0, kpk = 0, ropeMin = 0, bagMin = 0;
+  const wk7 = new Date(); wk7.setHours(0,0,0,0); wk7.setDate(wk7.getDate()-6);
+  L.forEach(l=>{
+    const st = entryStats(l); reps += st.reps; lbs += st.lbs; kpk += st.kcalPerKg;
+    const thisWk = new Date(l.date+'T12:00') >= wk7;
+    Object.keys(all).forEach(m=>{ all[m] += st.sets[m]; if(thisWk) wk[m] += st.sets[m]; });
+    if(l.kEx) l.kEx.forEach(x=>{ if(/^Jump Rope/.test(x)) ropeMin += .75; if(/^Bag/.test(x)) bagMin += .75; });
+  });
+  const wks = weeklyMins(8), best = Math.max(0, ...wks.map(w=>w.mins));
+  const firstD = n ? new Date(L[0].date+'T12:00') : new Date(), weeksIn = Math.floor((Date.now()-firstD)/(7*864e5)) + (n?1:0);
+  const week150 = weeklyMins(Math.max(1, weeksIn)).some(w=>w.mins>=150);
+  const kg = S.bodyLb ? S.bodyLb/2.2046 : 0, kcal = Math.round(kpk*kg);
+  const dayCount = [0,0,0,0,0,0,0]; L.forEach(l=>dayCount[new Date(l.date+'T12:00').getDay()]++);
+  const favDay = n ? DAYS[dayCount.indexOf(Math.max(...dayCount))] : '';
+  const growth = repGrowth();
+
+  const funs = [];
+  if(mins) funs.push(['timer', `<b>${mins} minutes</b> moving. That's ${mins>=120?`${+(mins/120).toFixed(1)} movies'`:`${Math.max(1,Math.round(mins/22))} sitcom episode${Math.round(mins/22)>1?'s':''}'`} worth of time spent on you.`]);
+  if(lbs) funs.push(['dumbbell', `<b>${Math.round(lbs).toLocaleString()} lb</b> lifted in logged rep sets, ${lbCompare(lbs)}.`]);
+  if(reps) funs.push(['hash', `<b>${reps.toLocaleString()} reps</b> logged. Every one of them counts.`]);
+  if(kcal) funs.push(['flame', `<b>~${kcal.toLocaleString()} calories</b> burned (estimate), roughly ${Math.max(1,Math.round(kcal/250))} donut${Math.round(kcal/250)>1?'s':''}.`]);
+  if(ropeMin+bagMin >= 5) funs.push(['bolt', `<b>${Math.round(ropeMin)} min</b> of jump rope${bagMin?` and <b>${Math.round(bagMin)} min</b> on the bag`:''}.`]);
+  if(favDay) funs.push(['calendar', `<b>${favDay}</b> is your power day.`]);
+
+  const nextBen = BENEFITS.find(b=>!benUnlocked(b));
+  function benUnlocked(b){ const q=b.need; return (!q.n||n>=q.n) && (!q.weeks||weeksIn>=q.weeks) && (!q.week150||week150); }
+  function benProg(b){ const q=b.need; if(q.week150) return Math.min(1, best/150); return Math.min(q.n?n/q.n:1, q.weeks?weeksIn/q.weeks:1); }
+  const unlocked = BENEFITS.filter(benUnlocked).length;
+
+  $('#ins-body').innerHTML = `
+  <div class="ins-hero">
+    <div class="small" style="opacity:.9;text-transform:uppercase;letter-spacing:.08em;font-weight:700">Your body report</div>
+    <div class="big" style="margin-top:8px">${n}</div><div>workout${n===1?'':'s'} done${weeksIn?` over ${weeksIn} week${weeksIn===1?'':'s'}`:''}</div>
+    <div class="ins-grid">
+      <div><b>${(mins/60).toFixed(mins<600?1:0)} h</b><span>active time</span></div>
+      <div><b>${Math.round(Object.values(all).reduce((a,b)=>a+b,0))}</b><span>muscle sets</span></div>
+      <div><b>${unlocked}/${BENEFITS.length}</b><span>benefits unlocked</span></div>
+      <div><b>${best}</b><span>best week (min)</span></div>
+    </div>
+  </div>
+
+  <div class="card"><h2>Fun facts</h2>
+    ${funs.length ? funs.map(([ic,t])=>`<div class="fun">${ICO(ic)}<div>${t}</div></div>`).join('') : '<p class="muted">Finish a workout to start filling this in.</p>'}
+    <div class="row between" style="margin-top:12px;gap:10px"><label class="muted small" for="ins-wt">Your weight, for the calorie estimate</label>
+      <input id="ins-wt" type="number" inputmode="numeric" min="60" max="600" placeholder="lb" value="${S.bodyLb||''}" style="width:90px;font:inherit;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px"></div>
+  </div>
+
+  <div class="card"><h2>Minutes per week</h2>
+    <p class="muted small" style="margin:4px 0 8px">Last 8 weeks. The green line is the WHO weekly target (150 min moderate, or 75 vigorous).</p>
+    <div class="wk-chart">${weekChart(wks)}</div>
+  </div>
+
+  <div class="card"><h2>Muscle growth signal</h2>
+    <p class="muted small" style="margin:4px 0 0">Hard sets per muscle in the <b>last 7 days</b>. Research shows the most growth at about 10+ sets per muscle per week (the white mark).</p>
+    ${MUSCLES.map(([k,lab])=>{ const v = Math.round(wk[k]), cap = 20;
+      return `<div class="mbar"><div class="row between"><span>${lab}</span><span class="muted">${v} set${v===1?'':'s'}${v>=10?' · '+ICO('check'):''} <span class="small">· ${Math.round(all[k])} all time</span></span></div>
+        <div class="track" role="img" aria-label="${lab}: ${v} of 10 sets"><div class="fill ${v>=10?'full':''}" style="width:${Math.min(100,v/cap*100)}%"></div><div class="goal" style="left:50%"></div></div></div>`; }).join('')}
+    <p class="muted small" style="margin-top:10px">Muscle growth can't be measured by a phone. This shows whether you're giving your muscles enough reason to grow.</p>
+  </div>
+
+  <div class="card"><h2>Getting stronger</h2>
+    ${growth.length ? growth.slice(0,6).map(g=>`<div class="fun">${ICO('up')}<div style="flex:1"><b>${esc(g.n)}</b><div class="muted small">${g.from} → ${g.to} reps per set</div></div><b style="color:var(--good)">+${g.pct}%</b></div>`).join('')
+      : `<p class="muted">Do a few workouts in <b>Reps</b> mode and your rep gains per exercise show up here.</p>`}
+  </div>
+
+  <div class="card"><h2>Benefits unlocked</h2>
+    ${BENEFITS.map(b=>{ const on = benUnlocked(b), pr = benProg(b);
+      return `<div class="ben ${on?'on':''}"><div class="b-ic">${on?ICO(b.ic):ICO('lock')}</div><div style="flex:1">
+        <b class="b-t">${b.t}</b><div class="muted small">${b.d}</div>
+        ${!on && b===nextBen ? `<div class="track"><i style="width:${Math.round(pr*100)}%"></i></div><div class="muted small" style="margin-top:4px">Next up: ${benNeed(b)}</div>` : ''}</div></div>`; }).join('')}
+    <p class="muted small" style="margin-top:10px">Timelines are typical averages from exercise research. Everyone adapts at their own pace.</p>
+  </div>`;
+  function benNeed(b){ const q=b.need, parts=[];
+    if(q.n && n<q.n) parts.push(`${q.n-n} more workout${q.n-n===1?'':'s'}`);
+    if(q.weeks && weeksIn<q.weeks) parts.push(`${q.weeks-weeksIn} more week${q.weeks-weeksIn===1?'':'s'} of training`);
+    if(q.week150) parts.push(`${Math.max(0,150-wks[wks.length-1].mins)} more minutes this week`);
+    return parts.join(' and ');
+  }
+  $('#ins-wt').onchange = e => { const v = parseInt(e.target.value,10); S.bodyLb = v>=60 && v<=600 ? v : null; save(); renderInsights(); };
+}
+function renderInsTeaser(){
+  const el = $('#ins-teaser'); if(!el) return;
+  const n = S.log.length, mins = S.log.reduce((a,l)=>a+(l.mins||0),0);
+  el.textContent = n ? `${n} workouts · ${mins} min · tap to see what they're doing for you` : 'See what your workouts are doing for you';
+}
+$('#ins-open').onclick = ()=>{ renderInsights(); $('#ins').classList.add('on'); $('#ins').scrollTop = 0; };
+$('#ins-close').onclick = ()=> $('#ins').classList.remove('on');
 
 /* ---- Backup: export / import everything (settings, history, plan, quit, photos) ---- */
 const blobToDataURL = b => new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); });
