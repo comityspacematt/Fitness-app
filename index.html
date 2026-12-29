@@ -455,18 +455,11 @@ h2 .ico{margin-right:6px;color:var(--accent)}
       <li>Tripping is normal. Just reset and keep going — or jump without the rope until the timer ends.</li>
     </ul>
   </div>
-  <div class="card" id="ai-card">
+  <div class="card" id="lookup-card">
     <h2>Food lookup</h2>
     <p class="muted small"><b>Search online</b> in the Food tab is free and needs no setup. It searches the USDA food database and Open Food Facts (packaged foods). Your search words are sent to those services.</p>
     <label class="muted small" for="fdc-key" style="display:block;margin-top:8px">Optional free USDA key (raises the search limit). Get one at api.data.gov.</label>
     <div class="row" style="gap:6px;margin-top:4px"><input id="fdc-key" class="f-in" type="password" autocomplete="off" placeholder="USDA API key" style="flex:1"><button class="icon-btn" id="fdc-save">Save</button></div>
-    <h3 style="margin-top:16px">AI estimates</h3>
-    <p class="muted small">For restaurant meals and homemade dishes, Claude can estimate calories and protein, and look up official nutrition on the web. This uses your own Anthropic API key and is billed to your Anthropic account: usually a few cents per estimate, more when it searches the web. The key is saved only on this phone and is never included in backups.</p>
-    <div id="ai-state" class="small" style="margin:6px 0"></div>
-    <div class="row" style="gap:6px"><input id="ai-key" class="f-in" type="password" autocomplete="off" placeholder="sk-ant-..." style="flex:1"><button class="icon-btn" id="ai-save">Save</button></div>
-    <label class="row between" style="margin-top:10px;gap:10px"><span class="small">Let the AI search the web for official nutrition</span><input type="checkbox" id="ai-web" style="width:22px;height:22px"></label>
-    <button class="block ghost" id="ai-remove" style="margin-top:8px;color:#ff8080">Remove AI key</button>
-    <p class="muted small" style="margin-top:8px">Create a key at platform.claude.com under API keys. Your food descriptions go straight from this phone to Anthropic.</p>
   </div>
   <div class="card">
     <h2>Backup</h2>
@@ -2145,7 +2138,7 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('keyup', e=>{ if(G && G.kind==='tunnel' && (e.key==='ArrowLeft' || e.key==='ArrowRight')) G.steer = 0; });
 
-function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); renderFood(); renderAiCard(); }
+function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); renderFood(); renderLookupCard(); }
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
@@ -2219,7 +2212,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '20 · Food lookup';
+const APP_VERSION = '21 · Food search';
 
 
 
@@ -2784,7 +2777,7 @@ function foodScience(){
 /* --- add-food sheet --- */
 let FA = null; // {meal, tab, q}
 function openFoodAdd(meal){
-  FA = {meal, tab: FD().recent.length ? 'recent' : 'protein', q:'', online:null, ai:null};
+  FA = {meal, tab: FD().recent.length ? 'recent' : 'protein', q:'', online:null};
   $('#fa-name').value = ''; $('#fa-kcal').value = ''; $('#fa-pro').value = ''; $('#fa-qty').value = 1;
   $('#fa-title').textContent = 'Add to ' + MEALS.find(m=>m[0]===meal)[1];
   $('#fadd').classList.add('on'); renderFoodAdd();
@@ -2794,7 +2787,7 @@ const foodRow = (x, attrs) => `<button class="pk-item" ${attrs}><div class="row 
   <div class="muted small">${[x.serving?esc(x.serving):'', x.p?`${x.p} g protein`:'', x.src?esc(x.src):''].filter(Boolean).join(' · ')}</div></button>`;
 function renderFoodAdd(){
   if(!FA) return;
-  const F = FD(), q = FA.q.trim().toLowerCase(), hasAI = !!localStorage.getItem(AI_KEY);
+  const F = FD(), q = FA.q.trim().toLowerCase();
   $('#fa-sub').textContent = 'Type it in, pick a food below, or look it up online. Servings multiplies whatever you add.';
   $('#fa-tabs').innerHTML = q ? '' : [['recent','Recent'], ...FOOD_CATS].map(([k,l])=>`<button class="chip ${FA.tab===k?'on':''}" data-fat="${k}">${l}</button>`).join('');
   const recent = F.recent.map(r=>({n:r.n, k:r.k, p:r.p}));
@@ -2805,29 +2798,14 @@ function renderFoodAdd(){
     const hit = x => words.every(w => x.n.toLowerCase().includes(w));
     const local = [...recent.filter(hit), ...lib.filter(x => hit(x) && !recent.some(r=>r.n===x.n))];
     html += local.length ? local.slice(0,25).map(x=>foodRow(x, `data-fan="${esc(x.n)}" data-fak="${x.k}" data-fap="${x.p||0}"`)).join('') : `<p class="muted small" style="margin:10px 4px">Not in your library.</p>`;
-    html += `<div class="row" style="gap:8px;margin:12px 0 4px">
-      <button class="block" id="fa-online" style="flex:1">${ICO('search')} Search online</button>
-      <button class="block" id="fa-ai" style="flex:1">${ICO('bulb')} ${hasAI ? 'Ask AI' : 'AI estimate'}</button></div>`;
-    if(FA.ai && FA.ai.q.toLowerCase() === q){
-      const A = FA.ai;
-      if(A.loading) html += `<div class="note">Asking the AI${localStorage.getItem('wn-ai-web')!=='off'?' (it may search the web)':''}…</div>`;
-      else if(A.err) html += `<div class="note" style="color:#ff8080">${esc(A.err)}</div>`;
-      else if(A.res){ const r = A.res;
-        html += `<div class="note" style="text-align:left"><b>AI estimate</b> <span class="tag ${r.conf==='high'?'core':r.conf==='low'?'':'cardio'}">${r.conf} confidence</span>
-          <div style="font-size:16px;margin-top:6px;color:var(--text)"><b>${esc(r.n)}</b></div>
-          <div>${esc(r.serving)} · <b>${r.k} cal</b> · ${r.p} g protein</div>
-          ${r.note?`<div class="small" style="margin-top:4px">${esc(r.note)}</div>`:''}
-          ${r.sources.length?`<div class="small" style="margin-top:6px">Sources: ${r.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:var(--accent2)">${esc(s.title.slice(0,40))}</a>`).join(' · ')}</div>`:''}
-          <button class="primary block" id="fa-ai-use" style="margin-top:10px">Use this</button>
-          <div class="small" style="margin-top:6px">AI estimates can be off. Check the numbers before adding.</div></div>`; }
-    }
+    html += `<button class="block" id="fa-online" style="margin:12px 0 4px">${ICO('search')} Search USDA &amp; Open Food Facts</button>`;
     if(FA.online && FA.online.q.toLowerCase() === q){
       const O = FA.online;
       if(O.loading) html += `<div class="note">Searching USDA and Open Food Facts…</div>`;
       else {
         if(O.errs && O.errs.length) html += `<div class="note">${O.errs.map(esc).join('<br>')}</div>`;
         html += O.items && O.items.length ? `<div class="muted small" style="margin:10px 4px 2px">Online results: tap one to check and add it</div>` + O.items.map((x,i)=>foodRow(x, `data-fon="${i}"`)).join('')
-          : (O.errs && O.errs.length ? '' : `<p class="muted small" style="margin:10px 4px">No online results. Try fewer words, or use the AI estimate.</p>`);
+          : (O.errs && O.errs.length ? '' : `<p class="muted small" style="margin:10px 4px">No online results. Try fewer or simpler words, or type the numbers in yourself.</p>`);
       }
     }
   } else {
@@ -2837,10 +2815,9 @@ function renderFoodAdd(){
   }
   $('#fa-list').innerHTML = html;
 }
-/* --- online lookup: USDA FoodData Central + Open Food Facts (free), optional Claude estimate (user's own key) --- */
-const AI_KEY = 'wn-ai-key', FDC_KEY = 'wn-fdc-key';      // kept out of S so backups and the service worker never see them
-const AI_MODEL = 'claude-opus-5-6';
-const SDK_URL = 'https://esm.sh/@anthropic-ai/sdk';
+/* --- online lookup: USDA FoodData Central + Open Food Facts (free, no account needed) --- */
+const FDC_KEY = 'wn-fdc-key';      // kept out of S so backups never include it
+['wn-ai-key','wn-ai-web'].forEach(k => localStorage.removeItem(k));   // the AI estimate was removed in v21; clear any key saved in v20
 const tcase = s => s.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase());
 const r1 = v => Math.round(v*10)/10;
 function withTimeout(ms){ const c = new AbortController(); const t = setTimeout(()=>c.abort(), ms); return {signal:c.signal, done:()=>clearTimeout(t)}; }
@@ -2892,50 +2869,6 @@ async function onlineSearch(q){
   const errs = [u, o].filter(x=>x.status==='rejected').map(x => x.reason && x.reason.name==='AbortError' ? 'A search timed out.' : (x.reason && x.reason.message) || 'Search failed.');
   FA.online = {q, items, errs}; renderFoodAdd();
 }
-/* AI estimate with Claude: runs from the phone with the user's own API key */
-let _sdk = null;
-async function aiEstimate(q){
-  const key = localStorage.getItem(AI_KEY); if(!key) return;
-  FA.ai = {loading:true, q}; renderFoodAdd();
-  try{
-    _sdk = _sdk || (await import(SDK_URL)).default;
-    const Anthropic = _sdk;
-    const client = new Anthropic({apiKey:key, dangerouslyAllowBrowser:true});   // key stays on this phone; requests go straight to Anthropic
-    const useWeb = localStorage.getItem('wn-ai-web') !== 'off';
-    const params = {
-      model: AI_MODEL, max_tokens: 16000,
-      output_config: {effort: 'low'},
-      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-      system: 'You estimate nutrition for entries in a personal food log. Estimate calories and protein for exactly the portion described; if no portion is given, assume one typical serving and say what you assumed. For restaurant, chain or packaged items, use the official published nutrition when you can find it. Reply with only a JSON object, no other text: {"name": short food name, "serving": the portion you assumed, "calories": integer, "protein_g": number, "confidence": "high" | "medium" | "low", "note": one short sentence on what the estimate is based on}',
-      messages: [{role:'user', content: q}],
-    };
-    if(useWeb) params.tools = [{type:'web_search_20260318', name:'web_search', max_uses:3}];
-    let resp, turns = 0;
-    do{
-      resp = await client.beta.messages.create(params);
-      if(resp.stop_reason === 'pause_turn'){ params.messages = [...params.messages, {role:'assistant', content: resp.content}]; }
-    } while(resp.stop_reason === 'pause_turn' && ++turns < 4);
-    if(resp.stop_reason === 'refusal') throw new Error('The AI declined to estimate this one.');
-    const texts = resp.content.filter(b => b.type === 'text'), text = texts.map(b => b.text).join('');
-    const sources = []; texts.forEach(b => (b.citations||[]).forEach(c => { if(c.url && !sources.some(s=>s.url===c.url)) sources.push({url:c.url, title:c.title||c.url}); }));
-    const m = text.slice(text.indexOf('{'), text.lastIndexOf('}')+1);
-    let j; try{ j = JSON.parse(m); }catch(_){ throw new Error('Couldn\'t read the AI\'s answer. Try rewording the food.'); }
-    const kc = Math.round(+j.calories), pr = +j.protein_g;
-    if(!(kc >= 0 && kc <= 6000) || !(pr >= 0 && pr <= 400)) throw new Error('The AI\'s numbers looked wrong. Try adding a portion size.');
-    if(!FA || FA.ai.q !== q) return;
-    FA.ai = {q, res:{n: String(j.name||q).slice(0,80), k: kc, p: r1(pr), serving: String(j.serving||'').slice(0,80), conf: ['high','medium','low'].includes(j.confidence)?j.confidence:'medium', note: String(j.note||'').slice(0,200), sources: sources.slice(0,3)}};
-  }catch(e){
-    if(!FA) return;
-    const st = e && e.status;
-    const msg = st===401 ? 'Your Anthropic API key was rejected. Check it in Gear.'
-      : st===429 ? 'Too many requests right now. Try again in a minute.'
-      : st===400 && /credit|billing/i.test(e.message||'') ? 'Your Anthropic account is out of credit.'
-      : /Failed to fetch|NetworkError|Load failed|import/i.test((e && e.message)||'') ? 'Couldn\'t reach the AI service. Check your connection.'
-      : (e && e.message) || 'AI estimate failed.';
-    FA.ai = {q, err: msg};
-  }
-  renderFoodAdd();
-}
 function fillForm(x){
   $('#fa-name').value = x.n; $('#fa-kcal').value = x.k; $('#fa-pro').value = x.p || ''; $('#fa-qty').value = 1;
   FA.q = ''; FA.filled = x; renderFoodAdd(); $('#fa-kcal').focus();
@@ -2957,12 +2890,6 @@ $('#fadd').addEventListener('click', e => {
   const it = e.target.closest('[data-fan]'); if(it) return addFood(it.dataset.fan, +it.dataset.fak, +it.dataset.fap);
   const on = e.target.closest('[data-fon]'); if(on){ const x = FA.online.items[+on.dataset.fon]; return fillForm(x); }
   if(e.target.closest('#fa-online')){ const q = $('#fa-name').value.trim(); if(q.length >= 2) onlineSearch(q); return; }
-  if(e.target.closest('#fa-ai')){
-    const q = $('#fa-name').value.trim(); if(q.length < 2) return;
-    if(!localStorage.getItem(AI_KEY)){ if(confirm('AI estimates use your own Anthropic API key, which you add in Gear. Open Gear now?')){ closeFoodAdd(); show('gear'); setTimeout(()=>{ const c = $('#ai-card'); if(c) c.scrollIntoView({block:'center'}); }, 50); } return; }
-    aiEstimate(q); return;
-  }
-  if(e.target.closest('#fa-ai-use')) return fillForm(FA.ai.res);
 });
 $('#fa-name').addEventListener('input', e => { FA.q = e.target.value; renderFoodAdd(); });
 $('#fa-name').addEventListener('keydown', e => { if(e.key==='Enter' && FA && FA.q.trim().length>=2 && !$('#fa-kcal').value){ e.preventDefault(); onlineSearch(FA.q.trim()); } });
@@ -3178,20 +3105,10 @@ function renderInsTeaser(){
 $('#ins-open').onclick = ()=>{ renderInsights(); $('#ins').classList.add('on'); $('#ins').scrollTop = 0; };
 $('#ins-close').onclick = ()=> $('#ins').classList.remove('on');
 
-function renderAiCard(){
-  const st = $('#ai-state'); if(!st) return;
-  const k = localStorage.getItem(AI_KEY);
-  st.innerHTML = k ? `${ICO('check')} AI key saved (ends in …${esc(k.slice(-4))})` : '<span class="muted">No AI key saved.</span>';
-  $('#ai-remove').style.display = k ? '' : 'none';
-  $('#ai-web').checked = localStorage.getItem('wn-ai-web') !== 'off';
-  const f = localStorage.getItem(FDC_KEY); $('#fdc-key').placeholder = f ? `USDA key saved (…${f.slice(-4)})` : 'USDA API key';
+function renderLookupCard(){
+  const f = localStorage.getItem(FDC_KEY), el = $('#fdc-key'); if(el) el.placeholder = f ? `USDA key saved (…${f.slice(-4)})` : 'USDA API key';
 }
-$('#ai-save').onclick = () => { const v = $('#ai-key').value.trim(); if(!v) return;
-  if(!/^sk-ant-/.test(v) && !confirm('That doesn\'t look like an Anthropic API key (they start with sk-ant-). Save it anyway?')) return;
-  localStorage.setItem(AI_KEY, v); $('#ai-key').value = ''; renderAiCard(); };
-$('#ai-remove').onclick = () => { if(!confirm('Remove your AI key from this phone?')) return; localStorage.removeItem(AI_KEY); renderAiCard(); };
-$('#ai-web').onchange = e => { localStorage.setItem('wn-ai-web', e.target.checked ? 'on' : 'off'); };
-$('#fdc-save').onclick = () => { const v = $('#fdc-key').value.trim(); if(v) localStorage.setItem(FDC_KEY, v); else localStorage.removeItem(FDC_KEY); $('#fdc-key').value = ''; renderAiCard(); };
+$('#fdc-save').onclick = () => { const v = $('#fdc-key').value.trim(); if(v) localStorage.setItem(FDC_KEY, v); else localStorage.removeItem(FDC_KEY); $('#fdc-key').value = ''; renderLookupCard(); };
 
 /* ---- Backup: export / import everything (settings, history, plan, quit, photos) ---- */
 const blobToDataURL = b => new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); });
@@ -3248,7 +3165,7 @@ $('#check-update').onclick = async ()=>{
   // Reload past every cache; your saved data is untouched
   location.replace(location.pathname + '?v=' + Date.now());
 };
-$('#reset').onclick = ()=>{ if(confirm('Erase all history, photos and settings?')){ localStorage.removeItem('wn'); ['wn-ai-key','wn-fdc-key','wn-ai-web'].forEach(k=>localStorage.removeItem(k)); try{ indexedDB.deleteDatabase('wn-photos'); }catch(e){} setTimeout(()=>location.reload(), 300); } };
+$('#reset').onclick = ()=>{ if(confirm('Erase all history, photos and settings?')){ localStorage.removeItem('wn'); localStorage.removeItem('wn-fdc-key'); try{ indexedDB.deleteDatabase('wn-photos'); }catch(e){} setTimeout(()=>location.reload(), 300); } };
 
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r=>{ swReg=r; syncSW(); r.update().catch(()=>{}); }).catch(()=>{});
