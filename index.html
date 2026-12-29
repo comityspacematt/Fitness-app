@@ -458,6 +458,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   <div class="card" id="lookup-card">
     <h2>Food lookup</h2>
     <p class="muted small"><b>Search online</b> in the Food tab uses Open Food Facts, a free, volunteer-built database of packaged and restaurant foods. No account needed. Your search words are sent to Open Food Facts. Because anyone can edit it, the app double-checks calories against fat, carbs and protein, but glance at the numbers before adding.</p>
+    <p class="muted small"><b>Scan</b> reads a barcode or a Nutrition Facts label from a photo. It runs entirely on your phone: the photo is never uploaded. A barcode only sends its number to Open Food Facts to look up the product.</p>
   </div>
   <div class="card">
     <h2>Backup</h2>
@@ -584,13 +585,18 @@ h2 .ico{margin-right:6px;color:var(--accent)}
     <div class="row between"><div><h2 id="fa-title" style="margin:0">Add food</h2><div class="muted small" id="fa-sub"></div></div>
       <button class="icon-btn" id="fa-close">Close</button></div>
     <div class="fa-form">
-      <input id="fa-name" class="pk-search" placeholder="What did you eat? e.g. Chipotle chicken bowl" autocomplete="off">
+      <div class="row" style="gap:8px">
+        <input id="fa-name" class="pk-search" placeholder="What did you eat?" autocomplete="off" style="flex:1;min-width:0">
+        <button class="icon-btn" id="fa-scan-btn" aria-label="Scan a barcode or nutrition label" style="align-self:stretch;padding:0 14px;display:flex;align-items:center;gap:6px;white-space:nowrap"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Scan</button>
+        <input type="file" id="fa-cam" accept="image/*" hidden>
+      </div>
       <div class="row" style="gap:8px;margin-top:8px">
         <label class="fa-num"><span>Calories</span><input id="fa-kcal" type="number" inputmode="numeric" min="0" placeholder="0"></label>
         <label class="fa-num"><span>Protein g</span><input id="fa-pro" type="number" inputmode="decimal" min="0" placeholder="0"></label>
         <label class="fa-num"><span>Servings</span><input id="fa-qty" type="number" inputmode="decimal" min="0.25" step="0.25" value="1"></label>
       </div>
       <button class="primary block" id="fa-add" style="margin-top:10px">Add</button>
+      <div id="fa-scan"></div>
     </div>
     <div class="chips scroll" id="fa-tabs" style="margin-top:12px"></div>
     <div class="pk-list" id="fa-list"></div>
@@ -2209,7 +2215,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '24 · Open Food Facts';
+const APP_VERSION = '25 · Scan food labels';
 
 
 
@@ -2774,7 +2780,7 @@ function foodScience(){
 /* --- add-food sheet --- */
 let FA = null; // {meal, tab, q}
 function openFoodAdd(meal){
-  FA = {meal, tab: FD().recent.length ? 'recent' : 'protein', q:'', online:null};
+  FA = {meal, tab: FD().recent.length ? 'recent' : 'protein', q:'', online:null, scan:null};
   $('#fa-name').value = ''; $('#fa-kcal').value = ''; $('#fa-pro').value = ''; $('#fa-qty').value = 1;
   $('#fa-title').textContent = 'Add to ' + MEALS.find(m=>m[0]===meal)[1];
   $('#fadd').classList.add('on'); renderFoodAdd();
@@ -2785,7 +2791,10 @@ const foodRow = (x, attrs) => `<button class="pk-item" ${attrs}><div class="row 
 function renderFoodAdd(){
   if(!FA) return;
   const F = FD(), q = FA.q.trim().toLowerCase();
-  $('#fa-sub').textContent = 'Type it in, pick a food below, or look it up online. Servings multiplies whatever you add.';
+  $('#fa-sub').textContent = 'Type it in, scan the package, pick a food below, or search online. Servings multiplies whatever you add.';
+  const sc = FA.scan;
+  $('#fa-scan').innerHTML = !sc ? '' : sc.busy ? `<div class="note">${esc(sc.busy)}</div>`
+    : sc.err ? `<div class="note" style="color:#ff9a8a">${esc(sc.err)}</div>` : `<div class="note">${ICO('check')} ${esc(sc.ok)}</div>`;
   $('#fa-tabs').innerHTML = q ? '' : [['recent','Recent'], ...FOOD_CATS].map(([k,l])=>`<button class="chip ${FA.tab===k?'on':''}" data-fat="${k}">${l}</button>`).join('');
   const recent = F.recent.map(r=>({n:r.n, k:r.k, p:r.p}));
   const lib = COMMON_FOODS.map(([n,k,p,c])=>({n,k,p,c}));
@@ -2868,6 +2877,146 @@ async function onlineSearch(q){
   const seen = new Set(); items = items.filter(x => { const key = x.n.toLowerCase() + '|' + x.k; if(seen.has(key)) return false; seen.add(key); return true; }).slice(0, 20);
   FA.online = {q, items, errs}; renderFoodAdd();
 }
+/* --- scan a food: one photo, barcode first (Open Food Facts lookup), then read the Nutrition Facts panel --- */
+const loadScript = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('Couldn\'t load ' + src)); document.head.appendChild(s); });
+let _zx = null, _ocr = null;
+async function zxing(){
+  if(!_zx){ await loadScript('vendor/zxing_reader.js');
+    ZXingWASM.prepareZXingModule({overrides:{locateFile:(p, pre) => p.endsWith('.wasm') ? 'vendor/' + p : pre + p}});
+    _zx = ZXingWASM; }
+  return _zx;
+}
+async function ocrWorker(onProg){
+  if(!_ocr){
+    await loadScript('vendor/tesseract.min.js');
+    _ocr = Tesseract.createWorker('eng', 1, {workerPath:'vendor/worker.min.js', corePath:'vendor/', langPath:'vendor/', gzip:true,
+      logger: m => { if(_ocrProg && m.status === 'recognizing text') _ocrProg(Math.round(m.progress*100)); }})
+      .catch(e => { _ocr = null; throw e; });
+  }
+  _ocrProg = onProg; return _ocr;
+}
+let _ocrProg = null;
+// Load the photo upright (browsers apply the camera's rotation), shrink it, and return a canvas
+async function photoCanvas(file, maxSide){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('Couldn\'t open that photo.')); i.src = url; });
+    const sc = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth*sc); c.height = Math.round(img.naturalHeight*sc);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+// Black-and-white version with table borders and divider bars erased: lines confuse the text reader
+function cleanLines(src){
+  const W = src.width, H = src.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.drawImage(src, 0, 0); const d = x.getImageData(0, 0, W, H), a = d.data;
+  const g = new Uint8Array(W*H), hist = new Array(256).fill(0);
+  for(let i=0, j=0; j<g.length; i+=4, j++){ const v = (0.299*a[i] + 0.587*a[i+1] + 0.114*a[i+2])|0; g[j] = v; hist[v]++; }
+  // Otsu threshold
+  let sum = 0; for(let i=0;i<256;i++) sum += i*hist[i];
+  let sB = 0, wB = 0, best = 0, th = 128;
+  for(let i=0;i<256;i++){ wB += hist[i]; if(!wB) continue; const wF = g.length - wB; if(!wF) break; sB += i*hist[i];
+    const mB = sB/wB, mF = (sum-sB)/wF, v = wB*wF*(mB-mF)*(mB-mF); if(v > best){ best = v; th = i; } }
+  const ink = new Uint8Array(g.length); for(let j=0;j<g.length;j++) ink[j] = g[j] <= th ? 1 : 0;
+  const out = ink.slice(), minH = Math.max(40, W/8|0), minV = Math.max(40, H/10|0);
+  for(let y=0;y<H;y++){ let run = 0; for(let X=0;X<=W;X++){ const on = X<W && ink[y*W+X]; if(on) run++; else { if(run >= minH) for(let k=X-run;k<X;k++) out[y*W+k] = 0; run = 0; } } }
+  for(let X=0;X<W;X++){ let run = 0; for(let y=0;y<=H;y++){ const on = y<H && ink[y*W+X]; if(on) run++; else { if(run >= minV) for(let k=y-run;k<y;k++) out[k*W+X] = 0; run = 0; } } }
+  for(let i=0, j=0; j<out.length; i+=4, j++){ const v = out[j] ? 0 : 255; a[i]=a[i+1]=a[i+2]=v; a[i+3]=255; }
+  x.putImageData(d, 0, 0); return c;
+}
+function upscaled(src, side){
+  const sc = side / Math.max(src.width, src.height); if(sc <= 1.05) return src;
+  const c = document.createElement('canvas'); c.width = Math.round(src.width*sc); c.height = Math.round(src.height*sc);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); return c;
+}
+function grayContrast(src){
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d');
+  x.drawImage(src, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+  let lo = 255, hi = 0; const g = new Uint8ClampedArray(a.length/4);
+  for(let i=0, j=0; i<a.length; i+=4, j++){ const v = 0.299*a[i] + 0.587*a[i+1] + 0.114*a[i+2]; g[j] = v; if(v<lo) lo=v; if(v>hi) hi=v; }
+  const span = Math.max(1, hi - lo);
+  for(let i=0, j=0; i<a.length; i+=4, j++){ const v = (g[j]-lo)*255/span; a[i]=a[i+1]=a[i+2]=v; }
+  x.putImageData(d, 0, 0); return c;
+}
+// Pull calories, protein and serving size out of OCR text from a Nutrition Facts (US) or nutrition table (EU) label
+function parseLabel(raw){
+  const t = raw.replace(/\r/g, '').replace(/[|\[\]{}]/g, ' ');
+  const lines = t.split('\n').map(l => l.trim()).filter(Boolean);
+  const fixNum = s => s.replace(/[oO]/g, '0').replace(/[lI]/g, '1').replace(',', '.');
+  // labels always print grams as "5g"; the reader often sees that "g" as a 9 ("59", "6.09")
+  const gram = (num, unit) => { let s = fixNum(num); if(!unit && s.length > 1 && /9$/.test(s)) s = s.slice(0, -1).replace(/\.$/, ''); return +s; };
+  let kcal = null, per100 = /per\s*100\s*(g|ml)|100\s*g\b/i.test(t);
+  for(let i=0; i<lines.length && kcal == null; i++){
+    const L = lines[i];
+    if(/calories\s+from\s+fat/i.test(L) || /calories?\s*per\s*gram/i.test(L)) continue;
+    const m = L.match(/calor[il1]es?\s*[:.]?\s*([0-9oO]{1,4})\b/i);
+    if(m){ kcal = +fixNum(m[1]); per100 = false; break; }
+    if(/^calor[il1]es?\b/i.test(L) && i+1 < lines.length){ const n = lines[i+1].match(/^([0-9oO]{1,4})\b/); if(n){ kcal = +fixNum(n[1]); per100 = false; break; } }
+  }
+  if(kcal == null){   // EU style: "2235 kJ / 535 kcal", first column is per 100 g
+    const m = t.match(/k[jJ)]\s*[\/]?\s*(\d{2,4})\b/) || t.match(/(\d{2,4})\s*kcal/i);
+    if(m) kcal = +m[1];
+  }
+  let pro = null;
+  const pm = t.match(/prote[il1]n[s]?\s*[:.]?\s*([0-9oO]{1,3}(?:[.,][0-9oO]{1,2})?)\s*(g)?/i);
+  if(pm) pro = gram(pm[1], pm[2]);
+  if(pro != null && (isNaN(pro) || (kcal != null && pro*4 > kcal*1.15))) pro = null;   // protein can't supply more calories than the total
+  let serving = '';
+  const sm = t.match(/serving\s*s[il1]ze\s*[:.]?\s*([^\n]{1,40})/i);
+  if(sm) serving = sm[1].replace(/\((\d+)9\)/g, '($1g)').replace(/\b(\d)[il](\d)\b/g, '$1/$2').replace(/\s+/g, ' ').replace(/[^\w()./%, -]/g, '').trim();
+  else if(per100) serving = 'per 100 g';
+  if(kcal != null && (kcal < 0 || kcal > 3000)) kcal = null;
+  return {kcal, pro, serving};
+}
+async function scanFood(file){
+  if(!FA) return;
+  const set = st => { if(!FA) return false; FA.scan = st; renderFoodAdd(); return true; };
+  set({busy:'Looking for a barcode…'});
+  let canvas;
+  try{ canvas = await photoCanvas(file, 2000); }catch(e){ return set({err: e.message}); }
+  // 1) barcode -> exact product from Open Food Facts
+  try{
+    const Z = await zxing();
+    const x = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    const r = await Z.readBarcodes(x, {formats:['EAN13','EAN8','UPCA','UPCE'], tryHarder:true, maxNumberOfSymbols:1});
+    const code = r && r[0] && r[0].isValid !== false && r[0].text;
+    if(code && /^\d{8,14}$/.test(code)){
+      if(!set({busy:'Barcode ' + code + ' found. Looking it up…'})) return;
+      try{
+        const to = withTimeout(9000);
+        const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_FIELDS}`, {signal:to.signal}); to.done();
+        const j = res.ok ? await res.json() : null;
+        const it = j && j.product ? offItem(j.product) : null;
+        if(it){ if(!FA) return; fillForm(it); return set({ok:`Found by barcode: ${it.n}. ${it.serving ? 'Numbers are for ' + it.serving + '. ' : ''}Check them against the package.`}); }
+        set({busy:'That barcode isn\'t in Open Food Facts yet. Reading the label instead…'});
+      }catch(e){ set({busy:'Couldn\'t look up the barcode. Reading the label instead…'}); }
+    }
+  }catch(e){ /* barcode reader unavailable: fall through to the label */ }
+  // 2) read the Nutrition Facts text
+  try{
+    if(!set({busy:'Reading the label… (the first scan downloads the reader, about 7 MB)'})) return;
+    const w = await ocrWorker(p => FA && FA.scan && FA.scan.busy && set({busy:`Reading the label… ${p}%`}));
+    const base = upscaled(canvas.width > 1600 || canvas.height > 1600 ? await photoCanvas(file, 1600) : canvas, 1600);
+    let L = null;
+    for(const [prep, psm] of [[cleanLines, '3'], [grayContrast, '6']]){   // a second, different pass only if the first misses something
+      await w.setParameters({tessedit_pageseg_mode: psm});
+      const {data} = await w.recognize(prep(base));
+      const r = parseLabel(data.text || '');
+      if(!L || L.kcal == null) L = {...r, pro: r.pro ?? (L && L.pro), serving: r.serving || (L && L.serving) || ''};
+      else { if(L.pro == null && r.pro != null && r.pro*4 <= L.kcal*1.15) L.pro = r.pro; if(!L.serving) L.serving = r.serving; }
+      if(L.kcal != null && L.pro != null) break;
+      if(!FA) return;
+    }
+    if(!FA) return;
+    if(L.kcal == null) return set({err:'Couldn\'t find calories on that photo. Get close to the Nutrition Facts panel, hold it flat and upright in good light, and try again.'});
+    const name = $('#fa-name').value.trim() || 'Scanned food';
+    fillForm({n: name, k: L.kcal, p: L.pro ?? ''});
+    set({ok:`Read from the label: ${L.kcal} cal${L.pro != null ? `, ${L.pro} g protein` : ' (protein not found, type it in)'}${L.serving ? ` per ${L.serving.replace(/^per\s+/i,'')}` : ' per serving'}. ${L.serving === 'per 100 g' ? 'Set Servings to how much you ate (0.3 for 30 g). ' : ''}Check against the label and rename it if you like.`});
+  }catch(e){
+    set({err:'The label reader couldn\'t start (' + (e && e.message || 'unknown error') + '). Check your connection for the first scan.'});
+  }
+}
+
 function fillForm(x){
   $('#fa-name').value = x.n; $('#fa-kcal').value = x.k; $('#fa-pro').value = x.p || ''; $('#fa-qty').value = 1;
   FA.q = ''; FA.filled = x; renderFoodAdd();
@@ -2892,7 +3041,9 @@ $('#fadd').addEventListener('click', e => {
   const on = e.target.closest('[data-fon]'); if(on){ const x = FA.online.items[+on.dataset.fon]; return fillForm(x); }
   if(e.target.closest('#fa-online')){ const q = $('#fa-name').value.trim(); if(q.length >= 2) onlineSearch(q); return; }
 });
-$('#fa-name').addEventListener('input', e => { FA.q = e.target.value; renderFoodAdd(); });
+$('#fa-name').addEventListener('input', e => { FA.q = e.target.value; if(FA.scan && !FA.scan.busy) FA.scan = null; renderFoodAdd(); });
+$('#fa-scan-btn').onclick = () => { if(FA && FA.scan && FA.scan.busy) return; $('#fa-cam').value = ''; $('#fa-cam').click(); };
+$('#fa-cam').onchange = e => { const f = e.target.files && e.target.files[0]; if(f) scanFood(f); };
 $('#fa-name').addEventListener('keydown', e => { if(e.key==='Enter' && FA && FA.q.trim().length>=2 && !$('#fa-kcal').value){ e.preventDefault(); onlineSearch(FA.q.trim()); } });
 $('#fa-add').onclick = () => {
   const n = $('#fa-name').value.trim() || 'Quick add', k = parseFloat($('#fa-kcal').value);
