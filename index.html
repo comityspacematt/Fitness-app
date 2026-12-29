@@ -66,6 +66,7 @@ nav button .i{display:block;line-height:0}
 nav button .i .ico{width:22px;height:22px}
 nav button.on{color:var(--accent)}
 .view{display:none}.view.on{display:block}
+input,select,textarea{font-size:16px !important}
 input[type=time],select{font:inherit;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .toggle{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .toggle:first-child{border-top:0}
@@ -2210,7 +2211,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '22 · Reminders in Gear';
+const APP_VERSION = '23 · Food search fixes';
 
 
 
@@ -2840,24 +2841,33 @@ async function searchUSDA(q){
     }).filter(Boolean);
   } finally { to.done(); }
 }
-async function searchOFF(q){
+function offItem(x){
+  const nm = x.nutriments || {}, name = String(x.product_name || '').trim(); if(!name) return null;
+  let k, p, serving;
+  if(nm['energy-kcal_serving'] != null){ k = nm['energy-kcal_serving']; p = nm.proteins_serving || 0; serving = x.serving_size || '1 serving'; }
+  else if(nm['energy-kcal_100g'] != null && x.serving_quantity > 0){ const g = +x.serving_quantity; k = nm['energy-kcal_100g']*g/100; p = (nm.proteins_100g||0)*g/100; serving = x.serving_size || `${g} g`; }
+  else if(nm['energy-kcal_100g'] != null){ k = nm['energy-kcal_100g']; p = nm.proteins_100g || 0; serving = '100 g'; }
+  else return null;
+  const brand = String(Array.isArray(x.brands) ? (x.brands[0] || '') : (x.brands || '').split(',')[0]).trim();
+  return {n: name + (brand ? ` (${brand})` : ''), k: Math.round(k), p: r1(p), serving, src:'Open Food Facts'};
+}
+const OFF_FIELDS = 'product_name,brands,nutriments,serving_size,serving_quantity';
+async function offFetch(url){
   const to = withTimeout(9000);
-  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=15&fields=product_name,brands,nutriments,serving_size,serving_quantity`;
+  try{ const res = await fetch(url, {signal:to.signal}); if(!res.ok) throw new Error('HTTP ' + res.status); return await res.json(); }
+  finally { to.done(); }
+}
+async function searchOFF(q){
+  // Open Food Facts' newer search service is faster and less overloaded than the old one; fall back if it's down.
   try{
-    const res = await fetch(url, {signal:to.signal});
-    if(!res.ok) throw new Error('Open Food Facts search failed (' + res.status + ')');
-    const j = await res.json();
-    return (j.products || []).map(x => {
-      const nm = x.nutriments || {}, name = (x.product_name || '').trim(); if(!name) return null;
-      let k, p, serving;
-      if(nm['energy-kcal_serving'] != null){ k = nm['energy-kcal_serving']; p = nm.proteins_serving || 0; serving = x.serving_size || '1 serving'; }
-      else if(nm['energy-kcal_100g'] != null && x.serving_quantity > 0){ const g = +x.serving_quantity; k = nm['energy-kcal_100g']*g/100; p = (nm.proteins_100g||0)*g/100; serving = x.serving_size || `${g} g`; }
-      else if(nm['energy-kcal_100g'] != null){ k = nm['energy-kcal_100g']; p = nm.proteins_100g || 0; serving = '100 g'; }
-      else return null;
-      const brand = (x.brands || '').split(',')[0].trim();
-      return {n: name + (brand ? ` (${brand})` : ''), k: Math.round(k), p: r1(p), serving, src:'Open Food Facts'};
-    }).filter(Boolean);
-  } finally { to.done(); }
+    const j = await offFetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=15&fields=${OFF_FIELDS}`);
+    return (j.hits || []).map(offItem).filter(Boolean);
+  }catch(e1){
+    try{
+      const j = await offFetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=15&fields=${OFF_FIELDS}`);
+      return (j.products || []).map(offItem).filter(Boolean);
+    }catch(e2){ throw new Error('Open Food Facts is busy right now, so only USDA results are shown.'); }
+  }
 }
 async function onlineSearch(q){
   FA.online = {loading:true, q}; renderFoodAdd();
@@ -2869,7 +2879,9 @@ async function onlineSearch(q){
 }
 function fillForm(x){
   $('#fa-name').value = x.n; $('#fa-kcal').value = x.k; $('#fa-pro').value = x.p || ''; $('#fa-qty').value = 1;
-  FA.q = ''; FA.filled = x; renderFoodAdd(); $('#fa-kcal').focus();
+  FA.q = ''; FA.filled = x; renderFoodAdd();
+  if(document.activeElement) document.activeElement.blur();   // no keyboard pop-up after picking
+  const sh = $('#fadd .pk-sheet'); if(sh) sh.scrollTop = 0;
 }
 
 function addFood(n, k, p){
