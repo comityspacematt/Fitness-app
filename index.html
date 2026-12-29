@@ -2848,7 +2848,7 @@ function offItem(x){
   else if(nm['energy-kcal_100g'] != null && x.serving_quantity > 0){ const g = +x.serving_quantity; k = nm['energy-kcal_100g']*g/100; p = (nm.proteins_100g||0)*g/100; serving = x.serving_size || `${g} g`; }
   else if(nm['energy-kcal_100g'] != null){ k = nm['energy-kcal_100g']; p = nm.proteins_100g || 0; serving = '100 g'; }
   else return null;
-  const brand = String(Array.isArray(x.brands) ? (x.brands[0] || '') : (x.brands || '').split(',')[0]).trim();
+  const brand = String(Array.isArray(x.brands) ? (x.brands[0] || '') : (x.brands || '').split(',')[0]).replace(/^[a-z]{2}:/,'').trim();   // new search tags brands like 'xx:Kraft'
   return {n: name + (brand ? ` (${brand})` : ''), k: Math.round(k), p: r1(p), serving, src:'Open Food Facts'};
 }
 const OFF_FIELDS = 'product_name,brands,nutriments,serving_size,serving_quantity';
