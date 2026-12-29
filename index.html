@@ -61,7 +61,7 @@ button:active{transform:scale(.98)}
 .tag.cardio{color:var(--rest)} .tag.core{color:var(--good)}
 details summary{cursor:pointer;color:var(--muted);font-size:14px;margin-top:8px}
 nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,17,21,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;padding:6px 6px max(6px, env(safe-area-inset-bottom));z-index:10}
-nav button{flex:1;min-width:0;flex-direction:column;gap:2px;background:none;font-size:10.5px;color:var(--muted);padding:6px 1px;letter-spacing:-.1px}
+nav button{flex:1;min-width:0;flex-direction:column;gap:2px;background:none;font-size:11px;color:var(--muted);padding:6px 2px}
 nav button .i{display:block;line-height:0}
 nav button .i .ico{width:22px;height:22px}
 nav button.on{color:var(--accent)}
@@ -364,33 +364,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
 </section>
 
 <!-- REMIND -->
-<section id="v-remind" class="view">
-  <h1>Reminders</h1>
-  <p class="muted">Pick your workout days and time. Your weekly goal = number of days you pick.</p>
-  <div class="card">
-    <h3 style="margin-top:0">Days</h3>
-    <div class="chips" id="day-chips"></div>
-    <h3>Time</h3>
-    <div class="row"><input type="time" id="r-time" value="07:00"><span class="muted small">+ a heads-up</span>
-      <select id="r-lead"><option value="0">at start</option><option value="15">15 min before</option><option value="30">30 min before</option><option value="60">1 hr before</option></select>
-    </div>
-  </div>
 
-  <div class="card">
-    <h2><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>Most reliable: add to your phone's calendar</h2>
-    <p class="muted small">Your calendar will alert you even when this app is closed. Re-do this if you change your days or time.</p>
-    <button class="primary block" id="ics" style="margin-top:10px">Add to iPhone / Apple / Outlook calendar</button>
-    <a class="btn block ghost" id="gcal" target="_blank" rel="noopener" style="margin-top:8px">Add to Google Calendar</a>
-  </div>
-
-  <div class="card">
-    <h2><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg>App notifications</h2>
-    <p class="muted small" id="n-status"></p>
-    <button class="block" id="n-enable" style="margin-top:10px">Turn on notifications</button>
-    <button class="block ghost" id="n-test" style="margin-top:8px">Send a test notification</button>
-    <div class="note">Phones only let web apps send notifications in limited cases: <b>iPhone</b> needs the app added to your Home Screen first (Share → Add to Home Screen). <b>Android/Chrome</b> can check in the background once installed, but timing isn't guaranteed. That's why the calendar option above is the backup you can count on.</div>
-  </div>
-</section>
 
 <!-- LOG -->
 <section id="v-log" class="view">
@@ -431,6 +405,31 @@ h2 .ico{margin-right:6px;color:var(--accent)}
 
 <section id="v-gear" class="view">
   <h1>Gear & Settings</h1>
+  <div class="card">
+    <h2><svg class="ico" aria-hidden="true"><use href="#i-alarm"/></svg>Reminders</h2>
+    <p class="muted small">Pick your workout days and time. Your weekly goal = number of days you pick.</p>
+    <h3>Days</h3>
+    <div class="chips" id="day-chips"></div>
+    <h3>Time</h3>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><input type="time" id="r-time" value="07:00" style="flex:1;min-width:130px">
+      <select id="r-lead" style="flex:1;min-width:130px" aria-label="Heads-up"><option value="0">On time</option><option value="15">15 min early</option><option value="30">30 min early</option><option value="60">1 hr early</option></select>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>Most reliable: add to your phone's calendar</h2>
+    <p class="muted small">Your calendar will alert you even when this app is closed. Re-do this if you change your days or time.</p>
+    <button class="primary block" id="ics" style="margin-top:10px">Add to iPhone / Apple / Outlook calendar</button>
+    <a class="btn block ghost" id="gcal" target="_blank" rel="noopener" style="margin-top:8px">Add to Google Calendar</a>
+  </div>
+
+  <div class="card">
+    <h2><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg>App notifications</h2>
+    <p class="muted small" id="n-status"></p>
+    <button class="block" id="n-enable" style="margin-top:10px">Turn on notifications</button>
+    <button class="block ghost" id="n-test" style="margin-top:8px">Send a test notification</button>
+    <div class="note">Phones only let web apps send notifications in limited cases: <b>iPhone</b> needs the app added to your Home Screen first (Share → Add to Home Screen). <b>Android/Chrome</b> can check in the background once installed, but timing isn't guaranteed. That's why the calendar option above is the backup you can count on.</div>
+  </div>
   <div class="card">
     <h3 style="margin-top:0">Your equipment</h3>
     <div class="note" style="margin-top:0">Dumbbells: <b>35 lb</b>, <b>10 lb</b> pair, <b>8 lb</b> pair · Bands: <b>15 / 10 / 5 lb</b></div>
@@ -481,7 +480,6 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   <button data-v="plan"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg></span>Plan</button>
   <button data-v="food"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-food"/></svg></span>Food</button>
   <button data-v="quit"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span>Quit</button>
-  <button data-v="remind"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-alarm"/></svg></span>Remind</button>
   <button data-v="log"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg></span>Progress</button>
   <button data-v="gear"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg></span>Gear</button>
 </nav>
@@ -1639,7 +1637,7 @@ document.addEventListener('click', e=>{
   else if(t.id==='plan-accept'){
     S.plan = Q.result; S.days = PLAN_DAYS[S.plan.days]; S.planApplied = null; S.notified = '';
     Q = null; save(); renderAll(); window.scrollTo(0,0);
-    alert(`Plan started! Your reminder days are now ${S.days.map(x=>DAYS[x]).join(', ')}. If you added a calendar reminder before, add it again from the Remind tab.`);
+    alert(`Plan started! Your reminder days are now ${S.days.map(x=>DAYS[x]).join(', ')}. If you added a calendar reminder before, add it again from Gear.`);
     return;
   }
   else if(t.id==='plan-stop'){ if(!confirm('Stop following this plan? Your history stays.')) return; S.plan = null; save(); }
@@ -2212,7 +2210,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '21 · Food search';
+const APP_VERSION = '22 · Reminders in Gear';
 
 
 
