@@ -457,9 +457,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   </div>
   <div class="card" id="lookup-card">
     <h2>Food lookup</h2>
-    <p class="muted small"><b>Search online</b> in the Food tab is free and needs no setup. It searches the USDA food database and Open Food Facts (packaged foods). Your search words are sent to those services.</p>
-    <label class="muted small" for="fdc-key" style="display:block;margin-top:8px">Optional free USDA key (raises the search limit). Get one at api.data.gov.</label>
-    <div class="row" style="gap:6px;margin-top:4px"><input id="fdc-key" class="f-in" type="password" autocomplete="off" placeholder="USDA API key" style="flex:1"><button class="icon-btn" id="fdc-save">Save</button></div>
+    <p class="muted small"><b>Search online</b> in the Food tab uses Open Food Facts, a free, volunteer-built database of packaged and restaurant foods. No account needed. Your search words are sent to Open Food Facts. Because anyone can edit it, the app double-checks calories against fat, carbs and protein, but glance at the numbers before adding.</p>
   </div>
   <div class="card">
     <h2>Backup</h2>
@@ -2137,7 +2135,7 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('keyup', e=>{ if(G && G.kind==='tunnel' && (e.key==='ArrowLeft' || e.key==='ArrowRight')) G.steer = 0; });
 
-function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); renderFood(); renderLookupCard(); }
+function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); renderFood(); }
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
@@ -2211,7 +2209,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '23 · Food search fixes';
+const APP_VERSION = '24 · Open Food Facts';
 
 
 
@@ -2797,10 +2795,10 @@ function renderFoodAdd(){
     const hit = x => words.every(w => x.n.toLowerCase().includes(w));
     const local = [...recent.filter(hit), ...lib.filter(x => hit(x) && !recent.some(r=>r.n===x.n))];
     html += local.length ? local.slice(0,25).map(x=>foodRow(x, `data-fan="${esc(x.n)}" data-fak="${x.k}" data-fap="${x.p||0}"`)).join('') : `<p class="muted small" style="margin:10px 4px">Not in your library.</p>`;
-    html += `<button class="block" id="fa-online" style="margin:12px 0 4px">${ICO('search')} Search USDA &amp; Open Food Facts</button>`;
+    html += `<button class="block" id="fa-online" style="margin:12px 0 4px">${ICO('search')} Search Open Food Facts</button>`;
     if(FA.online && FA.online.q.toLowerCase() === q){
       const O = FA.online;
-      if(O.loading) html += `<div class="note">Searching USDA and Open Food Facts…</div>`;
+      if(O.loading) html += `<div class="note">Searching Open Food Facts…</div>`;
       else {
         if(O.errs && O.errs.length) html += `<div class="note">${O.errs.map(esc).join('<br>')}</div>`;
         html += O.items && O.items.length ? `<div class="muted small" style="margin:10px 4px 2px">Online results: tap one to check and add it</div>` + O.items.map((x,i)=>foodRow(x, `data-fon="${i}"`)).join('')
@@ -2814,42 +2812,34 @@ function renderFoodAdd(){
   }
   $('#fa-list').innerHTML = html;
 }
-/* --- online lookup: USDA FoodData Central + Open Food Facts (free, no account needed) --- */
-const FDC_KEY = 'wn-fdc-key';      // kept out of S so backups never include it
-['wn-ai-key','wn-ai-web'].forEach(k => localStorage.removeItem(k));   // the AI estimate was removed in v21; clear any key saved in v20
+/* --- online lookup: Open Food Facts (free, no account needed) --- */
+['wn-ai-key','wn-ai-web','wn-fdc-key'].forEach(k => localStorage.removeItem(k));   // keys from older versions (AI estimate, USDA) are no longer used
 const tcase = s => s.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase());
 const r1 = v => Math.round(v*10)/10;
 function withTimeout(ms){ const c = new AbortController(); const t = setTimeout(()=>c.abort(), ms); return {signal:c.signal, done:()=>clearTimeout(t)}; }
-async function searchUSDA(q){
-  const key = localStorage.getItem(FDC_KEY) || 'DEMO_KEY', to = withTimeout(9000);
-  const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(q)}&pageSize=15&dataType=${encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS),Branded')}`;
-  try{
-    const res = await fetch(url, {signal:to.signal});
-    if(res.status === 429) throw new Error('USDA search limit reached. Try again in a bit, or add a free USDA key in Gear.');
-    if(!res.ok) throw new Error('USDA search failed (' + res.status + ')');
-    const j = await res.json();
-    return (j.foods || []).map(f => {
-      const nut = ids => { const n = (f.foodNutrients||[]).find(x => ids.includes(x.nutrientId) || ids.includes(+x.nutrientNumber)); return n ? n.value : null; };
-      let kcal100 = nut([1008, 208]); if(kcal100 == null) kcal100 = nut([2047, 2048, 957, 958]);
-      const p100 = nut([1003, 203]) || 0;
-      if(kcal100 == null) return null;
-      let g = 100, serving = '100 g';
-      if(f.servingSize && /^(g|grm|ml|mlt)$/i.test(f.servingSizeUnit||'')){ g = f.servingSize; serving = f.householdServingFullText ? `${f.householdServingFullText} (${Math.round(g)} g)` : `${Math.round(g)} g`; }
-      else { const m = (f.foodMeasures||[]).find(x => x.gramWeight > 0 && x.disseminationText && !/quantity not specified/i.test(x.disseminationText)); if(m){ g = m.gramWeight; serving = `${m.disseminationText} (${Math.round(g)} g)`; } }
-      const brand = f.brandName || f.brandOwner;
-      return {n: tcase(f.description) + (brand ? ` (${tcase(brand)})` : ''), k: Math.round(kcal100*g/100), p: r1(p100*g/100), serving, src:'USDA'};
-    }).filter(Boolean);
-  } finally { to.done(); }
-}
 function offItem(x){
+  // Open Food Facts is crowd-sourced, so check each entry: calories should roughly match 4*carbs + 4*protein + 9*fat.
   const nm = x.nutriments || {}, name = String(x.product_name || '').trim(); if(!name) return null;
+  const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
+  let k100 = num(nm['energy-kcal_100g']);
+  const p100 = num(nm.proteins_100g), c100 = num(nm.carbohydrates_100g), f100 = num(nm.fat_100g);
+  let fixed = false;
+  if(p100 != null && c100 != null && f100 != null){
+    const est = 4*c100 + 4*p100 + 9*f100;
+    if(est > 900 || est < 0) return null;                                   // impossible macros
+    if(est >= 20 && (k100 == null || Math.abs(k100 - est) / est > 0.35)){ k100 = est; fixed = true; }
+  }
   let k, p, serving;
-  if(nm['energy-kcal_serving'] != null){ k = nm['energy-kcal_serving']; p = nm.proteins_serving || 0; serving = x.serving_size || '1 serving'; }
-  else if(nm['energy-kcal_100g'] != null && x.serving_quantity > 0){ const g = +x.serving_quantity; k = nm['energy-kcal_100g']*g/100; p = (nm.proteins_100g||0)*g/100; serving = x.serving_size || `${g} g`; }
-  else if(nm['energy-kcal_100g'] != null){ k = nm['energy-kcal_100g']; p = nm.proteins_100g || 0; serving = '100 g'; }
+  if(k100 != null){
+    if(k100 > 900) return null;                                             // more than pure fat: bad entry
+    const g = num(x.serving_quantity);
+    if(g > 0 && g < 2000){ k = k100*g/100; p = (p100||0)*g/100; serving = x.serving_size || `${g} g`; }
+    else { k = k100; p = p100 || 0; serving = '100 g'; }
+  } else if(num(nm['energy-kcal_serving']) != null){ k = +nm['energy-kcal_serving']; p = num(nm.proteins_serving) || 0; serving = x.serving_size || '1 serving'; }
   else return null;
-  const brand = String(Array.isArray(x.brands) ? (x.brands[0] || '') : (x.brands || '').split(',')[0]).replace(/^[a-z]{2}:/,'').trim();   // new search tags brands like 'xx:Kraft'
-  return {n: name + (brand ? ` (${brand})` : ''), k: Math.round(k), p: r1(p), serving, src:'Open Food Facts'};
+  serving = String(serving).replace(/(\d+\.\d{2})\d+/g, (m, a) => String(+(+a).toFixed(1)));   // 28.000000000004g -> 28g
+  const brand = String(Array.isArray(x.brands) ? (x.brands[0] || '') : (x.brands || '').split(',')[0]).replace(/^[a-z]{2}:/,'').trim();
+  return {n: name + (brand ? ` (${brand})` : ''), k: Math.round(k), p: r1(p), serving, src: fixed ? 'calories fixed from macros' : 'Open Food Facts'};
 }
 const OFF_FIELDS = 'product_name,brands,nutriments,serving_size,serving_quantity';
 async function offFetch(url){
@@ -2860,21 +2850,22 @@ async function offFetch(url){
 async function searchOFF(q){
   // Open Food Facts' newer search service is faster and less overloaded than the old one; fall back if it's down.
   try{
-    const j = await offFetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=15&fields=${OFF_FIELDS}`);
+    const j = await offFetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=25&fields=${OFF_FIELDS}`);
     return (j.hits || []).map(offItem).filter(Boolean);
   }catch(e1){
     try{
       const j = await offFetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=15&fields=${OFF_FIELDS}`);
       return (j.products || []).map(offItem).filter(Boolean);
-    }catch(e2){ throw new Error('Open Food Facts is busy right now, so only USDA results are shown.'); }
+    }catch(e2){ throw new Error(e2 && e2.name === 'AbortError' ? 'Open Food Facts took too long. Check your connection and try again.' : 'Open Food Facts is busy right now. Try again in a minute, or type the numbers in yourself.'); }
   }
 }
 async function onlineSearch(q){
   FA.online = {loading:true, q}; renderFoodAdd();
-  const [u, o] = await Promise.allSettled([searchUSDA(q), searchOFF(q)]);
+  let items = [], errs = [];
+  try{ items = await searchOFF(q); }catch(e){ errs = [e.message || 'Search failed.']; }
   if(!FA || FA.online.q !== q) return;
-  const items = [...(u.status==='fulfilled'?u.value:[]), ...(o.status==='fulfilled'?o.value:[])];
-  const errs = [u, o].filter(x=>x.status==='rejected').map(x => x.reason && x.reason.name==='AbortError' ? 'A search timed out.' : (x.reason && x.reason.message) || 'Search failed.');
+  // drop exact duplicates (same name and calories)
+  const seen = new Set(); items = items.filter(x => { const key = x.n.toLowerCase() + '|' + x.k; if(seen.has(key)) return false; seen.add(key); return true; }).slice(0, 20);
   FA.online = {q, items, errs}; renderFoodAdd();
 }
 function fillForm(x){
@@ -3115,11 +3106,6 @@ function renderInsTeaser(){
 $('#ins-open').onclick = ()=>{ renderInsights(); $('#ins').classList.add('on'); $('#ins').scrollTop = 0; };
 $('#ins-close').onclick = ()=> $('#ins').classList.remove('on');
 
-function renderLookupCard(){
-  const f = localStorage.getItem(FDC_KEY), el = $('#fdc-key'); if(el) el.placeholder = f ? `USDA key saved (…${f.slice(-4)})` : 'USDA API key';
-}
-$('#fdc-save').onclick = () => { const v = $('#fdc-key').value.trim(); if(v) localStorage.setItem(FDC_KEY, v); else localStorage.removeItem(FDC_KEY); $('#fdc-key').value = ''; renderLookupCard(); };
-
 /* ---- Backup: export / import everything (settings, history, plan, quit, photos) ---- */
 const blobToDataURL = b => new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); });
 function renderBackup(){
@@ -3175,7 +3161,7 @@ $('#check-update').onclick = async ()=>{
   // Reload past every cache; your saved data is untouched
   location.replace(location.pathname + '?v=' + Date.now());
 };
-$('#reset').onclick = ()=>{ if(confirm('Erase all history, photos and settings?')){ localStorage.removeItem('wn'); localStorage.removeItem('wn-fdc-key'); try{ indexedDB.deleteDatabase('wn-photos'); }catch(e){} setTimeout(()=>location.reload(), 300); } };
+$('#reset').onclick = ()=>{ if(confirm('Erase all history, photos and settings?')){ localStorage.removeItem('wn'); try{ indexedDB.deleteDatabase('wn-photos'); }catch(e){} setTimeout(()=>location.reload(), 300); } };
 
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r=>{ swReg=r; syncSW(); r.update().catch(()=>{}); }).catch(()=>{});
