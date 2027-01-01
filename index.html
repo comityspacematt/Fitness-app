@@ -76,6 +76,12 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 .switch span:before{content:"";position:absolute;width:24px;height:24px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
 .switch input:checked+span{background:var(--good);border-color:var(--good)}
 .switch input:checked+span:before{transform:translateX(20px)}
+.pg-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pg-b,.pg-w{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-size:12.5px;color:var(--muted)}
+.pg-b b{display:block;color:var(--text);font-size:13px}.pg-b span{font-size:11px}
+.pg-b.on,.pg-w.on{border-color:var(--accent);color:var(--text);background:rgba(255,107,53,.14)}
+.pg-b.past,.pg-w.past{opacity:.55}
+#c-pin.on{border-color:var(--accent);color:var(--accent)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
 .day{text-align:center;font-size:12px;color:var(--muted)}
 .dot{width:30px;height:30px;margin:4px auto 0;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px}
@@ -339,6 +345,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
       <button class="icon-btn" id="c-add" style="flex:1"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> Add a move</button>
       <button class="icon-btn" id="c-lib" style="flex:1"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg> Library</button>
     </div>
+    <button class="icon-btn" id="c-pin" style="width:100%;margin-top:8px"></button>
     <div class="note" id="c-format"></div>
     <button class="primary block" style="margin-top:12px" id="c-start"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Start circuit</button>
   </div>
@@ -885,8 +892,36 @@ function planLevel(p){
   if(p.exp==='some') return w<=4 ? 'std' : 'hard';
   return w<=1 ? 'std' : 'hard';
 }
-const repRest = () => (S.plan && S.plan.rest) || REP_REST[S.level];
-const sessionMins = (p, s) => s.cardioOnly ? 15 : (6 + p.rounds*movesFor(s.focus)) + (s.cardio ? 15 : 0);
+/* 4-week blocks: build for 3 weeks, recover on the 4th; each block changes the challenge */
+const PHASES = [
+  {k:'found', name:'Foundation', cue:'Lower every rep for a slow 3 count, then lift smoothly.', why:'Slow lowering makes light weights work harder and grooves good form.', restX:1},
+  {k:'build', name:'Build', cue:'Pause for 1 second at the hardest point of every rep (bottom of the squat, chest near the floor).', why:'Pauses remove momentum, so each rep is harder without needing heavier weights.', restX:1},
+  {k:'str', name:'Strength', cue:'Heaviest and single-leg / single-arm moves first. Take the full rest and make every rep count.', why:'One-sided and heavier moves make your 35 lb dumbbell train like a much heavier one.', restX:1.5, hard:true},
+  {k:'cond', name:'Conditioning', cue:'Move quickly from one exercise to the next. Shorter rests keep your heart rate up.', why:'Less rest packs more work into the same time and builds fitness.', restX:0.6},
+];
+const WEEK_TYPES = [
+  {k:'base', name:'Base week', tip:'Learn this block\u2019s moves and find the right effort.'},
+  {k:'build', name:'Build week', tip:'A step harder than last week.', up:1},
+  {k:'peak', name:'Peak week', tip:'The hardest week of the block: one extra round.', up:1, add:1},
+  {k:'deload', name:'Recovery week', tip:'Lighter on purpose: one round fewer and easier pacing so you come back stronger. Rep targets don\u2019t change this week.', deload:true},
+];
+function planBlock(p){
+  p = p || S.plan; if(!p) return null;
+  const w = Math.max(1, planWeek(p)), bi = Math.floor((w-1)/4), wi = (w-1) % 4;
+  return {n: bi+1, idx: bi, week: wi+1, phase: PHASES[bi % PHASES.length], wt: WEEK_TYPES[wi], nextPhase: PHASES[(bi+1) % PHASES.length]};
+}
+const LVL_ORDER = ['easy','std','hard'];
+function blockLevel(p){
+  const b = planBlock(p), base = planLevel(p); if(!b) return base;
+  if(b.wt.deload) return 'easy';
+  return LVL_ORDER[Math.min(2, LVL_ORDER.indexOf(base) + (b.wt.up||0))];
+}
+const repRest = () => {
+  const r = (S.plan && S.plan.rest) || REP_REST[S.level], b = S.plan && planBlock();
+  const x = b ? b.phase.restX : 1;
+  return {move: Math.round(r.move*x/5)*5 || 10, round: Math.round(r.round*x/15)*15 || 30};
+};
+const sessionMins = (p, s) => s.cardioOnly ? 15 : (6 + (p===S.plan ? rounds() : p.rounds)*movesFor(s.focus)) + (s.cardio ? 15 : 0);
 const sessionLabel = (p, s) => s.cardioOnly ? 'Cardio + Abs (jump rope / bag intervals)'
   : `${FOCUS[s.focus].label} circuit · ${p.mode==='reps'?'reps':'timed'}${s.cardio?' + Cardio/Abs':''}`;
 const sessionList = s => s.cardioOnly ? ['cardio'] : s.cardio ? ['circuit','cardio'] : ['circuit'];
@@ -926,6 +961,7 @@ function planReasons(p){
   R.push(`<b>${d.total} active minutes a week</b>, including ${d.cardio} min of rope/bag intervals. WHO recommends 150–300 moderate or 75–150 vigorous minutes.${d.total<150?' Walks on rest days help close the gap.':''}`);
   if(p.exp==='new') R.push(`<b>Weeks 1–2 use the Starter level</b> so you can learn the moves. Intensity steps up automatically from week 3.`);
   else R.push(`<b>Intensity ramps up automatically</b> as the weeks go by, and your rep targets rise every time you hit all your sets.`);
+  R.push(`<b>4-week blocks with a lighter 4th week.</b> Three weeks build up, then a recovery week lets your body catch up. Each block changes the challenge (slow lowering, pauses, harder one-sided moves, less rest), which is how you keep progressing when your heaviest dumbbell is 35 lb. Research says showing up matters more than the exact program, so the variety is there to keep it working and keep it interesting.`);
   return R;
 }
 const WARMUP = [
@@ -948,10 +984,12 @@ const LEVELS = {
   std: {label:'Standard',work:45, rest:15, kWork:45, kRest:15, desc:'45s work / 15s rest.'},
   hard:{label:'Push it', work:50, rest:10, kWork:50, kRest:10, desc:'50s work / 10s rest. Go up in band/DB weight when this feels easy.'},
 };
-const rounds = () => (S.plan ? S.plan.rounds : S.rounds) || 4;
+const baseRounds = () => (S.plan ? S.plan.rounds : S.rounds) || 4;
+const rounds = () => { const r = baseRounds(), b = S.plan && planBlock(); if(!b) return r;
+  return Math.max(2, Math.min(5, r + (b.wt.add||0) - (b.wt.deload ? 1 : 0))); };
 const nMoves = () => S.circuit ? S.circuit.ex.length : 6;
 const circMins = () => 6 + rounds()*nMoves();
-const movesFor = f => (S.saved && S.saved[f] && S.saved[f].length) || 6;
+const movesFor = f => (S.saved && S.saved[f] && S.saved[f].length) || (S.moveCount && S.moveCount[f]) || 6;
 const patternFor = f => (S.saved && S.saved[f]) ? S.saved[f].map(n=>byName(n)).filter(Boolean).map(e=>e.c) : FOCUS[f].pattern;
 const MIN_MOVES = 3, MAX_MOVES = 10;
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -968,6 +1006,11 @@ let S;
 try{ S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('wn') || '{}')); }catch(e){ S = {...DEFAULTS}; }
 function save(){ try{ localStorage.setItem('wn', JSON.stringify(S)); }catch(e){} syncSW(); }
 if(S.plan && S.mode && S.plan.mode !== S.mode) S.plan.mode = S.mode; // the card's Timed/Reps choice wins
+if(!S.v26){ // before v26 any swap saved your picks for good, so the same workout came back every time
+  S.moveCount = S.moveCount || {};
+  Object.entries(S.saved || {}).forEach(([f, arr]) => { if(arr && arr.length) S.moveCount[f] = arr.length; });
+  S.saved = {}; S.circuit = null; S.cardio = null; S.v26 = true;
+}
 
 const $ = s => document.querySelector(s);
 const rand = a => a[Math.floor(Math.random()*a.length)];
@@ -986,24 +1029,70 @@ function savedFor(focus){
   const sv = S.saved && S.saved[focus];
   return sv && sv.length && sv.every(n=>byName(n) && hasGear(byName(n))) ? [...sv] : null;
 }
-function markCustom(){ S.saved = S.saved || {}; S.saved[S.circuit.focus] = [...S.circuit.ex]; }
+function markCustom(){
+  S.moveCount = S.moveCount || {}; S.moveCount[S.circuit.focus] = S.circuit.ex.length;
+  if(savedFor(S.circuit.focus) || S.circuit.pinned){ S.saved = S.saved || {}; S.saved[S.circuit.focus] = [...S.circuit.ex]; }
+}
+/* Movement patterns: each day of the same type leans on a different one */
+function sub(e){
+  const n = e.n;
+  if(e.c==='lower'){
+    if(/Deadlift|RDL|Hip Thrust|Glute Bridge|Good Morning/.test(n)) return 'hinge';
+    if(/Lunge|Split|Step-Up|Single-Leg|Cossack|Curtsy|Bulgarian/.test(n)) return 'single';
+    if(/Clamshell|Kickback|Lateral Walk|Calf/.test(n)) return 'glute';
+    return 'squat';
+  }
+  if(e.c==='push') return /Overhead|Arnold|Pike|Raise/.test(n) ? 'vpush' : 'hpush';
+  if(e.c==='pull') return /Pulldown|High Row|Face Pull|Pull-Apart|Rear-Delt|Reverse Fly|Y-T|Shrug|Supermans|Pullover/.test(n) ? 'vpull' : 'row';
+  return e.c;
+}
+const CAT_OF = {squat:'lower', hinge:'lower', single:'lower', glute:'lower', hpush:'push', vpush:'push', row:'pull', vpull:'pull'};
+const VARIANTS = {
+  full: [['squat','hpush','row','full','hinge','core'], ['hinge','vpush','vpull','full','single','core'], ['single','hpush','row','arms','squat','core']],
+  upper:[['hpush','row','vpush','vpull','arms','core'], ['vpush','vpull','hpush','row','arms','core']],
+  lower:[['squat','hinge','single','full','glute','core'], ['hinge','single','squat','full','lower','core']],
+};
+const DAY_NAMES = {full:['Squat day','Hinge day','Single-leg day'], upper:['Press day','Overhead day'], lower:['Squat day','Hinge day']};
+// How demanding a move is (1 easier, 3 harder); used to pick harder versions in Strength blocks
+const HARD = /Bulgarian|Single-Leg RDL|1½|Cossack|Pike|Decline|Renegade|Turkish|Man Maker|Single-Arm Clean|Single-Arm Thruster|Snatch|Hand-Release|Diamond|Single-Arm Overhead/;
+const EASY = /^Band|Banded|Incline Push|Chair Dips|Supermans|Prone Y-T|Bird Dog/;
+const diff = e => HARD.test(e.n) ? 3 : EASY.test(e.n) ? 1 : 2;
+function variantFor(focus){ return S.log.filter(l => l.focus === focus).length % VARIANTS[focus].length; }
+function slotsFor(focus, v, n){
+  let sl = [...VARIANTS[focus][v]];
+  const core = sl.pop();
+  const extra = focus==='upper' ? ['row','hpush','arms','vpull'] : focus==='lower' ? ['single','hinge','glute','squat'] : ['row','vpush','single','arms'];
+  while(sl.length < n-1) sl.push(extra[(sl.length) % extra.length]);
+  sl = sl.slice(0, Math.max(n-1, 1)); sl.push(core); return sl;
+}
+function poolFor(slot, used, avoid){
+  const cat = CAT_OF[slot] || slot, bySub = !!CAT_OF[slot];
+  let pool = LIB.filter(e => e.c===cat && hasGear(e) && !used.has(e.n) && (!bySub || sub(e)===slot));
+  if(!pool.length) pool = LIB.filter(e => e.c===cat && hasGear(e) && !used.has(e.n));
+  const fresh = pool.filter(e => !avoid.has(e.n));
+  return fresh.length >= 2 ? fresh : pool;
+}
 function genCircuit(focus, fresh){
-  if(!fresh){ const sv = savedFor(focus); if(sv) return {focus, ex:sv}; }
-  const used = new Set();
-  const ex = FOCUS[focus].pattern.map(cat => {
-    let pool = LIB.filter(e => e.c===cat && hasGear(e) && !used.has(e.n));
-    if(S.plan && S.plan.goal==='strength'){ // favor the heaviest loads you own
-      const heavy = pool.filter(e => /35/.test(e.w));
-      if(heavy.length && Math.random() < .7) pool = heavy;
-    }
+  if(!fresh){ const sv = savedFor(focus); if(sv) return {focus, ex:sv, until:dkey(), pinned:true}; }
+  const v = variantFor(focus), n = movesFor(focus), slots = slotsFor(focus, v, n);
+  const last = [...S.log].reverse().find(l => l.focus===focus && l.ex);
+  const avoid = new Set(last ? last.ex : []);
+  const used = new Set(), b = S.plan && planBlock();
+  // plan users: the first two moves are the block's main lifts and stay the same for all 4 weeks
+  const akey = b ? `${b.idx}:${focus}:${v}` : null;
+  S.anchors = S.anchors || {};
+  const anchors = (akey && S.anchors[akey] || []).filter(nm => byName(nm) && hasGear(byName(nm)));
+  const ex = slots.map((slot, i) => {
+    if(b && i < 2 && anchors[i] && !used.has(anchors[i]) && (CAT_OF[slot]||slot) === byName(anchors[i]).c){ used.add(anchors[i]); return anchors[i]; }
+    let pool = poolFor(slot, used, i < 2 && b ? new Set() : avoid);
+    if(b && i < 2){ const big = pool.filter(e => !e.hold && !/Raise|Fly|Kickback|Clamshell|Lateral Walk|Calf|Shrug|Pull-Apart/.test(e.n)); if(big.length) pool = big; }   // main lifts: compound moves you can add reps to
+    if(b && b.phase.hard){ const h = pool.filter(e => diff(e) >= 2 && (diff(e) === 3 || /35/.test(e.w))); if(h.length) pool = h; }
+    else if(b && b.phase.k==='found'){ const e1 = pool.filter(e => diff(e) <= 2); if(e1.length) pool = e1; }
+    else if(S.plan && S.plan.goal==='strength'){ const heavy = pool.filter(e => /35/.test(e.w)); if(heavy.length && Math.random() < .7) pool = heavy; }
     const pick = rand(pool); used.add(pick.n); return pick.n;
   });
-  if(S.plan && S.plan.goal==='strength'){ // heaviest compound moves first, core stays last
-    const core = ex.pop();
-    ex.sort((a,b) => (/35/.test(byName(b).w)) - (/35/.test(byName(a).w)));
-    ex.push(core);
-  }
-  return {focus, ex};
+  if(akey && !anchors.length) S.anchors[akey] = ex.slice(0, 2);
+  return {focus, ex, v, until:dkey(), main: akey ? ex.slice(0, 2) : []};
 }
 function genCardio(){
   let cardio = LIB.filter(e => e.c==='cardio' && hasGear(e));
@@ -1029,8 +1118,9 @@ function lastSets(n){ const l = [...S.log].reverse().find(l => l.sets && l.sets[
 const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 function ensurePlans(){
   if(!S.focus) S.focus = nextFocus();
-  if(!S.circuit || S.circuit.focus!==S.focus || S.circuit.ex.some(n=>!byName(n)||!hasGear(byName(n)))) S.circuit = genCircuit(S.focus);
-  if(!S.cardio || S.cardio.some(n=>!byName(n)||!hasGear(byName(n)))) S.cardio = genCardio();
+  const today = dkey(), stale = c => !c.until || c.until < today;
+  if(!S.circuit || S.circuit.focus!==S.focus || S.circuit.ex.some(n=>!byName(n)||!hasGear(byName(n))) || (stale(S.circuit) && !savedFor(S.focus))) S.circuit = genCircuit(S.focus);
+  if(!S.cardio || S.cardio.some(n=>!byName(n)||!hasGear(byName(n))) || !S.cardioUntil || S.cardioUntil < today){ S.cardio = genCardio(); S.cardioUntil = today; }
   save();
 }
 
@@ -1140,7 +1230,7 @@ function applyPlanSession(){
   const ps = planSession(); if(!ps) return;
   const key = dkey(weekStart(new Date())) + '#' + ps.idx;
   if(S.planApplied === key) return;
-  S.planApplied = key; S.level = planLevel();
+  S.planApplied = key; S.level = blockLevel();
   if(!ps.s.cardioOnly){ S.focus = ps.s.focus; S.mode = S.plan.mode; }
 }
 function renderToday(){
@@ -1158,7 +1248,8 @@ function renderToday(){
   else if(planned){ cls=''; msg=`<b>Today is a workout day.</b> ${wk>=goal?'You already hit your goal — bonus round!':`Just press start. ${S.plan ? sessionMins(S.plan, planSession().s) : circMins()} minutes. Go.`}`; }
   else { msg = wk>=goal ? '<b>Rest day.</b> You hit your goal this week.' : `<b>Not a scheduled day</b> — but ${goal-wk} to go this week. A bonus session counts!`; }
   const ps = planSession();
-  const planHtml = ps ? `<div class="plan-line">${ICO('clip')} <b>Week ${ps.week}</b> · Session ${ps.idx+1} of ${S.plan.sessions.length}: <b>${sessionLabel(S.plan, ps.s)}</b> · ${sessionMins(S.plan, ps.s)} min
+  const bk = ps && planBlock();
+  const planHtml = ps ? `<div class="plan-line">${ICO('clip')} <b>Week ${ps.week}</b> · Block ${bk.n}: <b>${bk.phase.name}</b> · ${bk.wt.name}<br>Session ${ps.idx+1} of ${S.plan.sessions.length}: <b>${sessionLabel(S.plan, ps.s)}</b> · ${sessionMins(S.plan, ps.s)} min
       <button class="block" id="plan-go" style="margin-top:10px;background:#fff;color:#111;font-weight:700">${ICO('play')} Start today's plan session</button></div>`
     : `<div class="plan-line"><button class="block" id="plan-quiz" style="background:rgba(255,255,255,.15);color:#fff">${ICO('compass')} Get a personal plan (4 quick questions)</button></div>`;
   $('#c-title').textContent = `${circMins()}-min Circuit`;
@@ -1172,22 +1263,28 @@ function renderToday(){
   const L = LEVELS[S.level];
   const reps = S.mode==='reps', R = repRest();
   $('#mode-chips').innerHTML = `<button class="chip ${!reps?'on':''}" data-mode="timed"><svg class="ico" aria-hidden="true"><use href="#i-timer"/></svg> Timed</button><button class="chip ${reps?'on':''}" data-mode="reps"><svg class="ico" aria-hidden="true"><use href="#i-hash"/></svg> Reps</button>`;
-  $('#focus-chips').innerHTML = Object.entries(FOCUS).map(([k,f]) => `<button class="chip ${S.focus===k?'on':''}" data-focus="${k}">${f.label}${savedFor(k)?' '+ICO('edit'):''}</button>`).join('');
-  $('#round-chips').innerHTML = `<span class="chip lbl">Rounds</span>` + [2,3,4,5].map(r=>`<button class="chip ${rounds()===r?'on':''}" data-rounds="${r}">${r}</button>`).join('');
+  $('#focus-chips').innerHTML = Object.entries(FOCUS).map(([k,f]) => `<button class="chip ${S.focus===k?'on':''}" data-focus="${k}">${f.label}${savedFor(k)?' '+ICO('lock'):''}</button>`).join('');
+  const adj = rounds() - baseRounds();
+  $('#round-chips').innerHTML = `<span class="chip lbl">Rounds</span>` + [2,3,4,5].map(r=>`<button class="chip ${baseRounds()===r?'on':''}" data-rounds="${r}">${r}</button>`).join('')
+    + (adj ? `<span class="chip lbl">${adj>0?'+1 peak week':'−1 recovery week'}</span>` : '');
   $('#c-add').disabled = nMoves() >= MAX_MOVES;
-  $('#c-meta').textContent = reps ? `${FOCUS[S.focus].label} · ${rounds()} rounds · reps · ${R.move}s rest between moves`
-                                  : `${FOCUS[S.focus].label} · ${rounds()} rounds · ${L.work}s on / ${L.rest}s off`;
-  if(savedFor(S.focus)) $('#c-meta').textContent += ' · your picks';
+  const pinned = !!savedFor(S.focus), dayName = pinned ? 'Kept workout' : (DAY_NAMES[S.focus][S.circuit.v ?? variantFor(S.focus)] || FOCUS[S.focus].label);
+  $('#c-meta').textContent = `${FOCUS[S.focus].label} · ${dayName} · ${rounds()} rounds · ` + (reps ? `reps · ${R.move}s rest between moves` : `${L.work}s on / ${L.rest}s off`);
+  $('#c-pin').innerHTML = pinned ? `${ICO('lock')} Kept for ${FOCUS[S.focus].label} days · tap to go back to a new one each day` : `${ICO('lock')} Keep this workout for ${FOCUS[S.focus].label} days`;
+  $('#c-pin').classList.toggle('on', pinned);
   $('#c-list').innerHTML = S.circuit.ex.map((n,i)=>{
     const e = byName(n);
-    const extra = reps ? `<span class="tag reps">${repLabel(e)}</span>${goHeavier(e)?'<span class="tag core"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg> go heavier</span>':''}` : '';
+    const main = !pinned && S.circuit.main && S.circuit.main.includes(n) ? `<span class="tag core">${ICO('target')} main lift</span>` : '';
+    const extra = main + (reps ? `<span class="tag reps">${repLabel(e)}</span>${goHeavier(e)?'<span class="tag core"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg> go heavier</span>':''}` : '');
     return exRow(e, i+1, `data-swap="${i}"`, extra);
   }).join('');
   $('#c-format').innerHTML = reps
     ? `<b>Format:</b> 3-min warm-up → ${rounds()} rounds: do the reps, tap <b>Done</b>, ${R.move}s rest (${R.round}s between rounds) → 3-min stretch ≈ <b>${circMins()} min</b>. Hit every rep in all ${rounds()} rounds and the target goes up next time.`
     : `<b>Format:</b> 3-min warm-up → ${rounds()} rounds of these ${nMoves()} moves (${nMoves()} min per round) → 3-min stretch = <b>${circMins()} min</b>.`;
-  if(savedFor(S.focus)) $('#c-format').innerHTML += ` Your picks are saved for ${FOCUS[S.focus].label} days. Tap <b>New</b> for a random workout.`;
-  else $('#c-format').innerHTML += ` Tap ${ICO('swap')} on any move to pick your own.`;
+  $('#c-format').innerHTML += pinned ? ` This workout repeats on ${FOCUS[S.focus].label} days until you un-keep it.`
+    : ` A fresh workout is built every day. Tap ${ICO('swap')} on any move to change it for today.`;
+  const bk2 = S.plan && planBlock();
+  if(bk2) $('#c-format').innerHTML += `<div style="margin-top:8px"><b>${bk2.phase.name} block, ${bk2.wt.name.toLowerCase()}:</b> ${bk2.phase.cue}${bk2.wt.deload ? ' ' + bk2.wt.tip : ''}${!pinned && S.circuit.main && S.circuit.main.length ? ' The two <b>main lifts</b> stay the same all block so you can track your progress on them.' : ''}</div>`;
 
   // cardio
   $('#k-meta').textContent = `15 × 1-min intervals · ${L.kWork}s on / ${L.kRest}s off · alternating cardio & abs`;
@@ -1347,17 +1444,22 @@ function finishWorkout(complete){
     Object.entries(done).forEach(([n,arr])=>{
       const e = byName(n), t = target(e), got = arr.filter(x=>x!=null);
       if(!got.length) return;
+      const deload = S.plan && planBlock().wt.deload;
+      if(deload){ return; }
       if(got.length >= rounds() && got.every(x=>x>=t)){
         if(t < e.base + REP_CAP){ S.targets[n] = t+1; notes.push(['up', `${n}: ${t+1} reps next time`]); }
         else notes.push(['bolt', `${n}: maxed out — use a heavier DB or band`]);
       } else if(got.some(x=>x < t-2)){ S.targets[n] = Math.max(Math.ceil(e.base/2), t-1); notes.push([null, `${n}: ${S.targets[n]} reps next time`]); }
     });
   }
+  if(S.plan && planBlock().wt.deload && Object.keys(done).length) notes.push([null, 'Recovery week: rep targets stay the same. They start climbing again next week.']);
+  if(S.plan){ const b = planBlock(); entry.block = {n:b.n, phase:b.phase.name, week:b.week}; }
   S.log.push(entry);
   photoTarget = entry.ts; resetDonePhoto();
   // queue fresh workouts for next time
-  if(sessions.includes('circuit')){ S.focus = nextFocus(); S.circuit = genCircuit(S.focus); }
-  if(sessions.includes('cardio')) S.cardio = genCardio();
+  const tmw = new Date(); tmw.setDate(tmw.getDate()+1);
+  if(sessions.includes('circuit')){ S.focus = nextFocus(); S.circuit = genCircuit(S.focus); S.circuit.until = dkey(tmw); }
+  if(sessions.includes('cardio')){ S.cardio = genCardio(); S.cardioUntil = dkey(tmw); }
   save();
   beep(1320,500,.3); vibrate([200,100,200,100,400]);
   say(complete ? 'Workout complete. Great job.' : 'Logged. Every minute counts.');
@@ -1573,6 +1675,16 @@ function renderGear(){
 /* ================= WIRING ================= */
 /* ================= PLAN TAB ================= */
 let Q = null; // quiz in progress: {step, a:{}, result}
+function programHtml(p, preview){
+  const b = preview ? {n:1, idx:0, week:1, phase:PHASES[0], wt:WEEK_TYPES[0], nextPhase:PHASES[1]} : planBlock(p);
+  const blocks = [0,1,2,3].map(k => { const bi = b.idx - (b.idx % 4) + k, ph = PHASES[bi % PHASES.length];
+    return `<div class="pg-b ${bi===b.idx?'on':''} ${bi<b.idx?'past':''}"><b>${ph.name}</b><span>Weeks ${bi*4+1}–${bi*4+4}</span></div>`; }).join('');
+  const weeks = WEEK_TYPES.map((t,k)=>`<div class="pg-w ${k+1===b.week?'on':''} ${k+1<b.week?'past':''}">${t.name.replace(' week','')}</div>`).join('');
+  return `<h3>Your program</h3>
+    <div class="pg-row">${blocks}</div>
+    <div class="pg-row" style="margin-top:6px">${weeks}</div>
+    <div class="note"><b>Block ${b.n}: ${b.phase.name}, ${b.wt.name.toLowerCase()}.</b> ${b.phase.cue} <span class="muted">${b.phase.why}</span><br>${b.wt.tip}${b.week===4?` Next up: <b>${b.nextPhase.name}</b> block with new main lifts.`:''}</div>`;
+}
 function planCard(p, preview){
   const d = weeklyDose(p), days = PLAN_DAYS[p.days];
   const sval = s => s.cardioOnly ? 'cardio' : s.focus + (s.cardio ? '+' : '');
@@ -1582,12 +1694,13 @@ function planCard(p, preview){
   const custom = `<h3>Customize</h3>
     <div class="chips"><span class="chip lbl">Rounds</span>${[2,3,4,5].map(r=>`<button class="chip ${p.rounds===r?'on':''}" data-prounds="${r}">${r}</button>`).join('')}</div>
     <div class="chips" style="margin-top:8px"><span class="chip lbl">Style</span><button class="chip ${p.mode==='reps'?'on':''}" data-pmode="reps">${ICO('hash')} Reps</button><button class="chip ${p.mode==='timed'?'on':''}" data-pmode="timed">${ICO('timer')} Timed</button></div>
-    <p class="muted small" style="margin-top:10px">Change any day above with its dropdown. To choose your own exercises, tap ${ICO('swap')} on a move in the Workout tab, or use <b>Add a move</b>. Your picks are saved for that day type (Full Body, Upper or Lower) and used every time it comes up.</p>
+    <p class="muted small" style="margin-top:10px">Change any day above with its dropdown. You get a fresh workout every day. To change a move, tap ${ICO('swap')} on it in the Workout tab (that change is for today). Love a workout? Tap <b>Keep this workout</b> and it repeats on that day type.</p>
     ${preview?'':`<button class="block" id="plan-edit-ex">${ICO('edit')} Edit exercises</button>`}`;
-  const lvl = LEVELS[planLevel(p)].label;
+  const lvl = LEVELS[preview ? planLevel(p) : blockLevel(p)].label;
   return `<div class="card">
     <div class="row between"><div><h2>${GOAL_LABEL[p.goal]}</h2><div class="muted small">${p.days} days/week · ${preview?'Starts this week':'Week '+planWeek(p)} · Level: ${lvl}</div></div><div style="font-size:30px;color:var(--accent)">${ICO({muscle:'dumbbell',strength:'bolt',lean:'flame',habit:'check'}[p.goal])}</div></div>
     <h3>Your week</h3>${sched}
+    ${programHtml(p, preview)}
     ${custom}
     <h3>Weekly dose</h3>
     <div class="dose"><div><b>${d.sets.Legs}</b><span>leg sets</span></div><div><b>${d.sets.Push}</b><span>push sets</span></div><div><b>${d.sets.Pull}</b><span>pull sets</span></div><div><b>${d.total}</b><span>active min</span></div></div>
@@ -2162,9 +2275,15 @@ document.addEventListener('click', e=>{
   save(); renderAll();
 });
 $('#c-shuffle').onclick = ()=>{
-  if(savedFor(S.focus) && !confirm(`Replace your saved ${FOCUS[S.focus].label} picks with a random workout?`)) return;
+  if(savedFor(S.focus) && !confirm(`Stop keeping this ${FOCUS[S.focus].label} workout and build a new one?`)) return;
   if(S.saved) delete S.saved[S.focus];
   S.circuit=genCircuit(S.focus, true); save(); renderToday();
+};
+$('#c-pin').onclick = ()=>{
+  S.saved = S.saved || {};
+  if(savedFor(S.focus)){ delete S.saved[S.focus]; S.circuit.pinned = false; toastMsg('You\'ll get a new workout each day again'); }
+  else { S.saved[S.focus] = [...S.circuit.ex]; S.circuit.pinned = true; toastMsg(`Kept. This workout repeats on ${FOCUS[S.focus].label} days.`); }
+  save(); renderToday();
 };
 $('#c-add').onclick = ()=>openPicker('c', -1);
 $('#c-lib').onclick = ()=>openPicker('browse', -1);
@@ -2215,7 +2334,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '25 · Scan food labels';
+const APP_VERSION = '26 · Daily workouts + program';
 
 
 
