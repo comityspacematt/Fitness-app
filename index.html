@@ -76,6 +76,13 @@ input[type=time],select{font:inherit;background:var(--card2);color:var(--text);b
 .switch span:before{content:"";position:absolute;width:24px;height:24px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
 .switch input:checked+span{background:var(--good);border-color:var(--good)}
 .switch input:checked+span:before{transform:translateX(20px)}
+.goal{display:block;width:100%;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;color:var(--text);font:inherit;text-align:left}
+.goal b{font-size:15px}.goal.done{opacity:.8}
+.goal-pct{font-weight:800;color:var(--accent);font-size:17px}
+.gbar{position:relative;height:10px;background:rgba(255,255,255,.08);border-radius:6px;margin:10px 0 6px;overflow:visible}
+.gbar div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:6px}
+.gbar i{position:absolute;top:-3px;width:2px;height:16px;background:var(--text);opacity:.6;border-radius:1px}
+.goal-pace{color:var(--muted)}.goal-pace.ok{color:#4ade80}.goal-pace.bad{color:var(--warn)}
 .pg-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .pg-b,.pg-w{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-size:12.5px;color:var(--muted)}
 .pg-b b{display:block;color:var(--text);font-size:13px}.pg-b span{font-size:11px}
@@ -377,6 +384,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
 <!-- LOG -->
 <section id="v-log" class="view">
   <h1>Progress</h1>
+  <div class="card"><h2><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Goals</h2><div id="goals" style="margin-top:8px"></div></div>
   <div class="card">
     <div class="row between"><h2>This week</h2><span class="muted" id="wk-count"></span></div>
     <div class="week" id="week"></div>
@@ -575,6 +583,7 @@ h2 .ico{margin-right:6px;color:var(--accent)}
   <h1 id="d-title">Workout complete!</h1>
   <p class="muted" id="d-sub"></p>
   <div class="note" id="d-notes" style="display:none;text-align:left;max-width:360px;width:100%"></div>
+  <div class="note" id="d-goals" style="display:none;text-align:left;max-width:360px;width:100%"></div>
   <img id="d-photo" alt="Your post-workout photo" style="display:none;width:100%;max-width:320px;max-height:42vh;object-fit:cover;border-radius:16px;margin-top:16px">
   <button class="block" id="d-addphoto" style="max-width:320px;width:100%;margin-top:16px"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg> Add a photo</button>
   <button class="primary block" id="d-ok" style="max-width:320px;margin-top:10px">Nice</button>
@@ -1210,6 +1219,200 @@ document.getElementById('pick').addEventListener('click', e=>{
 });
 $('#pk-q').addEventListener('input', e=>{ PK.q = e.target.value; renderPicker(); });
 
+/* ================= GOALS ================= */
+// Each goal type knows how to read its own progress from data the app already has.
+const GOAL_TYPES = {
+  workouts:{label:'Workouts', ico:'dumbbell', unit:'workouts', title:g=>`Complete ${g.target} workouts`},
+  weekly:  {label:'Weekly streak', ico:'flame', unit:'weeks', title:g=>`Hit my weekly goal ${g.target} weeks in a row`},
+  minutes: {label:'Active minutes', ico:'timer', unit:'min', title:g=>`${g.target.toLocaleString()} active minutes`},
+  reps:    {label:'Reps in one set', ico:'hash', unit:'reps', title:g=>`${g.target} ${g.ex} in one set`},
+  weight:  {label:'Weight', ico:'scale', unit:'lb', title:g=>`Reach ${g.target} lb`},
+  protein: {label:'Protein days', ico:'food', unit:'days', title:g=>`Hit my protein target ${g.target} days`},
+  food:    {label:'Food logging', ico:'food', unit:'days', title:g=>`Log my food ${g.target} days`},
+  quit:    {label:'Pouch-free days', ico:'shield', unit:'days', title:g=>`${g.target} pouch-free days`},
+  custom:  {label:'My own goal', ico:'target', unit:'', title:g=>g.title || 'My goal'},
+};
+const GS = () => (S.goals = S.goals || []);
+const dayMs = 864e5;
+function bestSet(ex, beforeTs){
+  let best = 0;
+  S.log.forEach(l => { if(beforeTs && l.ts >= beforeTs) return; const a = l.sets && l.sets[ex]; if(a) a.forEach(x => { if(x != null && x > best) best = x; }); });
+  return best;
+}
+function daysSince(created, test){ // finished days (and today once it counts) since the goal was set
+  let n = 0; const d = new Date(created); d.setHours(12,0,0,0); const today = dkey();
+  while(dkey(d) <= today){ const k = dkey(d); if(test(k, k === today)) n++; d.setDate(d.getDate()+1); }
+  return n;
+}
+function goalValue(g){
+  switch(g.type){
+    case 'workouts': return S.log.filter(l => l.ts >= g.created).length;
+    case 'minutes':  return S.log.filter(l => l.ts >= g.created).reduce((a,l)=>a+(l.mins||0),0);
+    case 'weekly':   return streak();
+    case 'reps':     return bestSet(g.ex);
+    case 'weight':   { const w = curWeight(); return w == null ? null : Math.round(w*10)/10; }
+    case 'protein':  { const pl = plan(); if(!pl) return 0; return daysSince(g.created, k => dayTotals(k).p >= pl.protein); }
+    case 'food':     return daysSince(g.created, k => dayTotals(k).n > 0);
+    case 'quit':     return S.quit ? daysSince(Math.max(g.created, new Date(S.quit.start+'T12:00').getTime()), (k, isToday) => !isToday && (S.quit.log[k]||0) === 0) : 0;
+    case 'custom':   return g.val || 0;
+  }
+  return 0;
+}
+function goalFrac(g, v){
+  v = v === undefined ? goalValue(g) : v; if(v == null) return 0;
+  if(g.type === 'weight'){ const span = g.start - g.target; if(!span) return 1; return Math.max(0, Math.min(1, (g.start - v) / span)); }
+  if(g.type === 'reps' && g.start && g.target > g.start) return Math.max(0, Math.min(1, (v - g.start) / (g.target - g.start)));
+  return Math.max(0, Math.min(1, v / g.target));
+}
+const fmtDate = ts => new Date(ts).toLocaleDateString(undefined, {month:'short', day:'numeric'});
+// How it's going: on track / ahead / behind against the deadline, plus a projected finish from the pace so far
+function goalPace(g, v, f){
+  if(g.done) return {cls:'ok', txt:`Done ${fmtDate(g.done)}`};
+  const now = Date.now(), elapsed = (now - g.created) / dayMs;
+  let projTs = null;
+  if(g.type === 'weight'){
+    const sl = slopePerDay(21); // lb/day
+    if(sl != null && v != null && Math.sign(sl) === Math.sign(g.target - v) && Math.abs(sl) > 0.005) projTs = now + Math.abs((g.target - v) / sl) * dayMs;
+  } else if(g.type === 'weekly'){
+    const left = g.target - v; if(left > 0 && v > 0) projTs = weekStart(new Date()).getTime() + left*7*dayMs + 6*dayMs;
+  } else if(elapsed >= 3 && f > 0 && f < 1){
+    projTs = g.created + (now - g.created) / f;
+  }
+  const proj = projTs ? ` At this pace: <b>${fmtDate(projTs)}</b>.` : '';
+  if(!g.deadline) return {cls:'', txt: (proj || (f > 0 ? ' Keep going.' : ' Just getting started.')).trim()};
+  const dl = new Date(g.deadline+'T23:59').getTime(), total = (dl - g.created) / dayMs, daysLeft = Math.ceil((dl - now) / dayMs);
+  if(daysLeft < 0) return {cls:'bad', txt:`Deadline passed (${fmtDate(dl)}). Extend it or keep going anyway.`};
+  const expect = Math.min(1, elapsed / Math.max(1, total));
+  const cls = f >= expect + 0.05 ? 'ok' : f >= expect - 0.1 ? '' : 'bad';
+  const word = cls === 'ok' ? 'Ahead of schedule' : cls === '' ? 'On track' : 'Behind schedule';
+  return {cls, txt:`${word} · ${daysLeft} day${daysLeft===1?'':'s'} left.${proj}`};
+}
+function goalValueText(g, v){
+  const T = GOAL_TYPES[g.type], u = g.type === 'custom' ? (g.unit || '') : T.unit;
+  if(v == null) return g.type === 'weight' ? 'Weigh in on the Food tab to track this' : '';
+  if(g.type === 'weight') return `${v} lb now · started ${g.start} lb · ${Math.abs(Math.round((v - g.target)*10)/10)} lb to go`;
+  if(g.type === 'reps') return `Best set: ${v} reps${g.start ? ` (was ${g.start})` : ''}`;
+  if(g.type === 'custom' && g.target === 1) return v >= 1 ? 'Done' : 'Not done yet';
+  return `${v.toLocaleString()} / ${g.target.toLocaleString()} ${u}`.trim();
+}
+function checkGoals(silent){ // mark newly finished goals and celebrate
+  const hit = [];
+  GS().forEach(g => { if(!g.done && goalFrac(g) >= 1){ g.done = Date.now(); hit.push(g); } });
+  if(hit.length){ save(); if(!silent){ vibrate([120,60,120,60,300]); beep(1320,300,.25); toastMsg(`Goal reached: ${GOAL_TYPES[hit[0].type].title(hit[0])}!`); } }
+  return hit;
+}
+function goalRow(g){
+  const v = goalValue(g), f = goalFrac(g, v), p = goalPace(g, v, f), T = GOAL_TYPES[g.type];
+  return `<button class="goal ${g.done?'done':''}" data-goal="${g.id}">
+    <div class="row between" style="gap:10px;align-items:flex-start"><div style="text-align:left"><b>${ICO(g.done?'trophy':T.ico)} ${esc(T.title(g))}</b>
+      <div class="muted small">${esc(goalValueText(g, v))}</div></div><span class="goal-pct">${Math.round(f*100)}%</span></div>
+    <div class="gbar"><div style="width:${Math.round(f*100)}%"></div>${g.deadline && !g.done ? `<i style="left:${Math.min(100, Math.round(100*(Date.now()-g.created)/(new Date(g.deadline+'T23:59').getTime()-g.created)))}%"></i>` : ''}</div>
+    <div class="small goal-pace ${p.cls}" style="text-align:left">${p.txt}</div></button>`;
+}
+function renderGoals(){
+  const box = $('#goals'); if(!box) return;
+  checkGoals(true);
+  const act = GS().filter(g => !g.done), done = GS().filter(g => g.done).sort((a,b)=>b.done-a.done);
+  box.innerHTML = (act.length ? act.map(goalRow).join('') : `<p class="muted small" style="margin:6px 0 10px">Set a goal and the app tracks it for you from your workouts, reps, weigh-ins, food log and quit progress.</p>`)
+    + `<button class="block" id="goal-add" style="margin-top:8px">${ICO('plus')} Add a goal</button>`
+    + (done.length ? `<details style="margin-top:12px"><summary class="muted small">${ICO('trophy')} ${done.length} goal${done.length>1?'s':''} reached</summary>${done.map(goalRow).join('')}</details>` : '');
+}
+/* --- add / edit sheet (reuses the full-screen #ins panel) --- */
+let GF = null;
+function goalDefaults(type){
+  const d = {type, target:10, deadline:'', ex:'', title:'', unit:'', start:null};
+  const wk = S.days.length || 3;
+  if(type === 'workouts'){ d.target = wk*4; d.deadline = addDays(dkey(), 28); }
+  if(type === 'weekly'){ d.target = Math.max(4, streak() + 4); }
+  if(type === 'minutes'){ d.target = 600; d.deadline = addDays(dkey(), 30); }
+  if(type === 'reps'){ const opts = repOptions(); d.ex = opts[0] || 'Push-Ups'; const b = bestSet(d.ex); d.target = b ? b + 5 : (byName(d.ex).base||10)*2; }
+  if(type === 'weight'){ const pr = FD().prof, w = curWeight(); d.target = pr && pr.goalLb < (w||999) ? pr.goalLb : Math.round((w||180) - 10); if(pr && pr.rate && w) d.deadline = addDays(dkey(), Math.ceil((w - d.target)/pr.rate*7)); }
+  if(type === 'protein'){ d.target = 20; d.deadline = addDays(dkey(), 30); }
+  if(type === 'food'){ d.target = 21; d.deadline = addDays(dkey(), 30); }
+  if(type === 'quit'){ d.target = 30; }
+  if(type === 'custom'){ d.target = 1; d.title = ''; }
+  return d;
+}
+function repOptions(){
+  const seen = new Set(); [...S.log].reverse().forEach(l => l.sets && Object.keys(l.sets).forEach(n => seen.add(n)));
+  const hist = [...seen].filter(n => byName(n) && !byName(n).hold);
+  const common = ['Push-Ups','Goblet Squat','Bent-Over Row','Overhead Press','Reverse Lunge','Dumbbell Romanian Deadlift','Bicep Curl','Dumbbell Thruster','Burpees'].filter(n => byName(n) && !hist.includes(n));
+  return [...hist, ...common];
+}
+function openGoalForm(id){
+  const g = id ? GS().find(x => x.id === id) : null;
+  GF = g ? {...g, editing:id} : goalDefaults('workouts');
+  renderGoalForm(); $('#ins').classList.add('on'); $('#ins').scrollTop = 0;
+}
+function renderGoalForm(){
+  const f = GF, T = GOAL_TYPES[f.type], editing = !!f.editing, g = editing && GS().find(x => x.id === f.editing);
+  const need = f.type === 'weight' && curWeight() == null ? 'Set up the Food tab or add a weigh-in first so the app knows where you\'re starting.'
+    : f.type === 'protein' && !FD().prof ? 'Set up the Food tab first so the app knows your protein target.'
+    : f.type === 'quit' && !S.quit ? 'Start a quit plan on the Quit tab first.' : '';
+  const dls = [['', 'No deadline'], [addDays(dkey(),14), 'In 2 weeks'], [addDays(dkey(),30), 'In 1 month'], [addDays(dkey(),90), 'In 3 months'], [addDays(dkey(),182), 'In 6 months']];
+  const hasDl = dls.some(([v]) => v === f.deadline);
+  let detail = '';
+  if(editing && g){
+    const v = goalValue(g), fr = goalFrac(g, v), p = goalPace(g, v, fr);
+    detail = `<div class="card" style="margin-top:0">${goalRow(g).replace('<button class="goal', '<div class="goal').replace('</button>', '</div>')}
+      ${g.type==='custom' && !g.done ? (g.target === 1 ? `<button class="primary block" id="gf-check" style="margin-top:10px">${ICO('check')} Mark as done</button>`
+        : `<div class="row" style="gap:8px;margin-top:10px"><button class="block" id="gf-minus" style="flex:1">− 1</button><button class="primary block" id="gf-plus" style="flex:2">+ 1 ${esc(g.unit||'')}</button></div>`) : ''}
+      <p class="muted small" style="margin:10px 0 0">Set ${fmtDate(g.created)}${g.deadline?` · due ${fmtDate(new Date(g.deadline+'T12:00'))}`:''}. ${g.type!=='custom'?'Tracked automatically.':''}</p></div><h3>Edit goal</h3>`;
+  }
+  $('#ins-body').innerHTML = `${detail}
+    ${editing ? '' : `<h1 style="margin-top:0">New goal</h1><div class="chips">${Object.entries(GOAL_TYPES).map(([k,t]) => `<button class="chip ${f.type===k?'on':''}" data-gft="${k}">${ICO(t.ico)} ${t.label}</button>`).join('')}</div>`}
+    <div class="card">
+      ${f.type==='custom' ? `<label class="muted small">What's the goal?</label><input class="f-in" id="gf-title" maxlength="60" placeholder="e.g. Run a 5K, jump rope 5 min nonstop" value="${esc(f.title||'')}" style="margin:4px 0 10px">` : ''}
+      ${f.type==='reps' ? `<label class="muted small">Exercise</label><select id="gf-ex" class="f-in" style="margin:4px 0 10px">${repOptions().map(n=>`<option ${n===f.ex?'selected':''}>${esc(n)}</option>`).join('')}</select>` : ''}
+      <div class="row" style="gap:8px;align-items:flex-end">
+        <label style="flex:1"><span class="muted small">${f.type==='weight'?'Goal weight (lb)':f.type==='custom'?'Target (1 = just get it done)':'Target'}</span><input class="f-in" id="gf-target" type="number" inputmode="decimal" min="1" value="${f.target}" style="margin-top:4px"></label>
+        ${f.type==='custom' ? `<label style="flex:1"><span class="muted small">Unit (optional)</span><input class="f-in" id="gf-unit" maxlength="12" placeholder="miles, days…" value="${esc(f.unit||'')}" style="margin-top:4px"></label>` : `<span class="muted" style="padding-bottom:12px">${T.unit}</span>`}
+      </div>
+      ${f.type==='weekly' ? `<p class="muted small" style="margin:6px 0 0">Your weekly goal is ${S.days.length||3} workouts (your reminder days). Current streak: ${streak()} week${streak()===1?'':'s'}.</p>` : ''}
+      ${f.type==='reps' ? `<p class="muted small" style="margin:6px 0 0">${bestSet(f.ex) ? `Your best set so far: ${bestSet(f.ex)} reps.` : 'No sets logged yet. Use Reps mode in a workout and it\'ll track this.'}</p>` : ''}
+      ${f.type==='weight' && curWeight() != null ? `<p class="muted small" style="margin:6px 0 0">${editing && f.start ? `Started at ${f.start} lb. Now ${Math.round(curWeight()*10)/10} lb (7-day average).` : `Starting from your current 7-day average: ${Math.round(curWeight()*10)/10} lb.`}</p>` : ''}
+      <label class="muted small" style="display:block;margin-top:12px">Deadline</label>
+      <select id="gf-dl" class="f-in" style="margin-top:4px">${dls.map(([v,l]) => `<option value="${v}" ${v===f.deadline?'selected':''}>${l}${v?` (${fmtDate(new Date(v+'T12:00'))})`:''}</option>`).join('')}${!hasDl && f.deadline ? `<option value="${f.deadline}" selected>${fmtDate(new Date(f.deadline+'T12:00'))}</option>` : ''}</select>
+      ${need ? `<div class="note" style="color:var(--warn)">${need}</div>` : ''}
+      <button class="primary block" id="gf-save" style="margin-top:12px" ${need?'disabled':''}>${editing ? 'Save changes' : 'Set goal'}</button>
+      ${editing ? `<button class="block ghost" id="gf-del" style="margin-top:8px;color:#ff8080">${ICO('trash')} Delete goal</button>` : ''}
+    </div>
+    <p class="muted small">Tip: goals with a deadline show whether you're ahead or behind. Specific, measurable goals with a date tend to work better than "get fit".</p>`;
+}
+document.addEventListener('click', e => {
+  if(e.target.closest('#goal-add')) return openGoalForm(null);
+  const row = e.target.closest('#goals [data-goal]'); if(row) return openGoalForm(row.dataset.goal);
+  if(!GF || !$('#ins').classList.contains('on')) return;
+  const t = e.target.closest('[data-gft],#gf-save,#gf-del,#gf-plus,#gf-minus,#gf-check'); if(!t) return;
+  if(t.dataset.gft){ GF = goalDefaults(t.dataset.gft); return renderGoalForm(); }
+  const g = GF.editing && GS().find(x => x.id === GF.editing);
+  if(t.id === 'gf-plus' || t.id === 'gf-minus' || t.id === 'gf-check'){
+    g.val = Math.max(0, (g.val||0) + (t.id==='gf-minus' ? -1 : 1));
+    save(); const hit = checkGoals(); if(hit.length){ $('#ins').classList.remove('on'); GF = null; renderAll(); } else renderGoalForm(); return;
+  }
+  if(t.id === 'gf-del'){ if(!confirm('Delete this goal?')) return; S.goals = GS().filter(x => x.id !== GF.editing); GF = null; save(); $('#ins').classList.remove('on'); return renderAll(); }
+  if(t.id === 'gf-save'){
+    const target = +$('#gf-target').value;
+    if(!(target > 0)) return alert('Enter a target above 0.');
+    const title = $('#gf-title') ? $('#gf-title').value.trim() : '';
+    if(GF.type === 'custom' && !title) return alert('Give your goal a name.');
+    const d = {type:GF.type, target: GF.type==='weight' ? Math.round(target*10)/10 : Math.round(target), deadline: $('#gf-dl').value, title, unit: $('#gf-unit') ? $('#gf-unit').value.trim() : '', ex: $('#gf-ex') ? $('#gf-ex').value : ''};
+    if(d.type === 'weight' && Math.abs(d.target - curWeight()) < 0.5) return alert('That\'s about where you are now. Pick a different goal weight.');
+    if(g){ const old = {...g}; Object.assign(g, d); if(d.type==='reps' && d.ex !== old.ex) g.start = bestSet(d.ex); if(g.done && goalFrac(g) < 1) g.done = null; }
+    else GS().push({...d, id: Date.now().toString(36), created: Date.now(), start: d.type==='weight' ? Math.round(curWeight()*10)/10 : d.type==='reps' ? bestSet(d.ex) : null, val:0});
+    GF = null; save(); $('#ins').classList.remove('on'); renderAll(); checkGoals(); toastMsg(g ? 'Goal updated' : 'Goal set. You\'ve got this.');
+  }
+});
+document.addEventListener('change', e => {
+  if(!GF) return;
+  if(e.target.id === 'gf-ex'){ GF.ex = e.target.value; const b = bestSet(GF.ex); GF.target = b ? b + 5 : (byName(GF.ex).base||10)*2; renderGoalForm(); }
+});
+// Goal lines for the workout-complete screen
+function goalNotes(){
+  return GS().filter(g => !g.done && ['workouts','minutes','weekly','reps'].includes(g.type)).slice(0, 3)
+    .map(g => { const v = goalValue(g); return `${esc(GOAL_TYPES[g.type].title(g))}: <b>${Math.round(goalFrac(g, v)*100)}%</b> <span class="muted">(${esc(goalValueText(g, v))})</span>`; });
+}
+
 /* ================= RENDER: TODAY ================= */
 const ICO = n => `<svg class="ico" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function exRow(e, i, swapAttr, extra){
@@ -1465,9 +1668,13 @@ function finishWorkout(complete){
   say(complete ? 'Workout complete. Great job.' : 'Logged. Every minute counts.');
   $('#d-title').textContent = complete ? 'Workout complete!' : 'Logged — nice work';
   const wk = weekCount(), goal = S.days.length||3;
-  $('#d-sub').textContent = `${mins} minutes. ${wk}/${goal} this week.` + (wk===goal ? ' Weekly goal hit!' : wk>goal ? ' Above and beyond.' : '');
+  $('#d-sub').textContent = `${mins} minute${mins===1?'':'s'}. ${wk}/${goal} this week.` + (wk===goal ? ' Weekly goal hit!' : wk>goal ? ' Above and beyond.' : '');
   $('#d-notes').style.display = notes.length ? '' : 'none';
   $('#d-notes').innerHTML = '<b>Next time</b><br>' + notes.map(([ic,t])=>(ic?ICO(ic)+' ':'')+esc(t)).join('<br>');
+  const hitG = checkGoals(true), gl = goalNotes();
+  $('#d-goals').style.display = hitG.length || gl.length ? '' : 'none';
+  $('#d-goals').innerHTML = (hitG.length ? hitG.map(h => `${ICO('trophy')} <b>Goal reached: ${esc(GOAL_TYPES[h.type].title(h))}!</b>`).join('<br>') + (gl.length ? '<br>' : '') : '')
+    + (gl.length ? `<b>Goals</b><br>` + gl.map(x => ICO('target') + ' ' + x).join('<br>') : '');
   $('#done').classList.add('on');
 }
 
@@ -2254,7 +2461,7 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('keyup', e=>{ if(G && G.kind==='tunnel' && (e.key==='ArrowLeft' || e.key==='ArrowRight')) G.steer = 0; });
 
-function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); renderFood(); }
+function renderAll(){ renderToday(); renderPlan(); renderQuit(); renderRemind(); renderLog(); renderGear(); renderBackup(); renderInsTeaser(); renderFood(); renderGoals(); }
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
@@ -2334,7 +2541,7 @@ $('#manual-log').onclick = ()=>{
   const m = prompt('How many minutes did you work out today?','30'); const mins = parseInt(m,10);
   if(mins>0){ S.log.push({date:dkey(), ts:Date.now(), mins, type:'manual', complete:true}); save(); renderAll(); }
 };
-const APP_VERSION = '26 · Daily workouts + program';
+const APP_VERSION = '27 · Goals';
 
 
 
@@ -3374,7 +3581,7 @@ function renderInsTeaser(){
   el.textContent = n ? `${n} workout${n===1?'':'s'} · ${mins} min · tap to see what ${n===1?'it\'s':'they\'re'} doing for you` : 'See what your workouts are doing for you';
 }
 $('#ins-open').onclick = ()=>{ renderInsights(); $('#ins').classList.add('on'); $('#ins').scrollTop = 0; };
-$('#ins-close').onclick = ()=> $('#ins').classList.remove('on');
+$('#ins-close').onclick = ()=>{ $('#ins').classList.remove('on'); GF = null; };
 
 /* ---- Backup: export / import everything (settings, history, plan, quit, photos) ---- */
 const blobToDataURL = b => new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); });
